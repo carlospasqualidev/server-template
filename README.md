@@ -18,6 +18,7 @@ As regras para quem desenvolve (humano ou agente) estão em [`CLAUDE.md`](CLAUDE
 ## Requisitos
 
 - Node >= 22.12 (`.nvmrc`)
+- pnpm (versão fixada em `packageManager`; se o comando `pnpm` não existir, rode `corepack enable`)
 - Docker (para o Postgres do `docker-compose.yml`) ou um PostgreSQL acessível
 - Bucket S3 só se for usar upload; sem as variáveis `AWS_*` a rota responde 503
 
@@ -32,11 +33,11 @@ pnpm run db:seed            # catálogo de permissões + admin@admin.com / 12312
 pnpm run dev                # http://localhost:8080
 ```
 
-- API: `http://localhost:8080/api`
+- API: `http://localhost:8080/api`, com as rotas do frontend web em `/api/client/...` (ex.: `POST /api/client/session/login`)
 - Swagger UI: `http://localhost:8080/docs` (JSON em `/docs/json`)
 - Health: `GET /health` (processo) e `GET /health/ready` (processo + banco)
 
-Se a porta 5432 já estiver ocupada na sua máquina: `POSTGRES_PORT=5433 pnpm run db:up` e troque a porta em `DATABASE_URL`. A suíte de testes usa o mesmo servidor do `DATABASE_URL` do `.env`, num banco temporário próprio.
+Se a porta 5432 já estiver ocupada na sua máquina: `POSTGRES_PORT=5433 pnpm run db:up` (no PowerShell: `$env:POSTGRES_PORT="5433"; pnpm run db:up`) e troque a porta em `DATABASE_URL`. A suíte de testes usa o mesmo servidor do `DATABASE_URL` do `.env`, num banco temporário próprio.
 
 ## Scripts
 
@@ -44,7 +45,7 @@ Se a porta 5432 já estiver ocupada na sua máquina: `POSTGRES_PORT=5433 pnpm ru
 | ----------------------------------- | --------------------------------------------------- |
 | `pnpm run dev`                      | API com `tsx` em watch (`.env` carregado pelo Node) |
 | `pnpm run build`                    | Compila para `dist/` (`tsc` + `tsc-alias`)          |
-| `npm start`                         | Roda `dist/server.js`                               |
+| `pnpm start`                        | Roda `dist/server.js`                               |
 | `pnpm run lint`                     | ESLint                                              |
 | `pnpm run format`                   | Prettier (escrita)                                  |
 | `pnpm run format:check`             | Prettier (só confere)                               |

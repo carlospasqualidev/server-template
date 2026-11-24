@@ -52,7 +52,7 @@ Módulos atuais: `health` (liveness/readiness), `session` (login, register, logo
 | ------------------------ | ------------------------------------------------------------------ |
 | `pnpm run dev`            | API com `tsx` em watch, `.env` carregado pelo Node                 |
 | `pnpm run build`          | `tsc` + `tsc-alias` → `dist/` (ESM com extensões e alias resolvidos) |
-| `npm start`              | Roda `dist/server.js`                                              |
+| `pnpm start`             | Roda `dist/server.js`                                              |
 | `pnpm run lint`           | ESLint (camadas, imports, segurança)                               |
 | `pnpm run format`         | Prettier (escrita)                                                 |
 | `pnpm run format:check`   | Prettier (só confere; roda no `check`, no `pre-push` e no CI)      |

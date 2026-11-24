@@ -187,8 +187,8 @@ Um módulo por recurso de negócio em `src/modules/<módulo>/` (`<módulo>.route
 
 ## Ambiente
 
-- Windows (PowerShell) no dia a dia. Em comandos shell use sintaxe PS (`$env:VAR`, sem `&&` em PS 5.1) — nos scripts npm, `&&` funciona porque roda no shell do npm.
-- Node >= 22.12 (`.nvmrc` = 22; CI roda em Node 22). `npm` com `package-lock.json`.
+- Windows (PowerShell) no dia a dia. Em comandos shell use sintaxe PS (`$env:VAR`, sem `&&` em PS 5.1) — nos scripts do `package.json`, `&&` funciona porque o pnpm os roda no shell dele.
+- Node >= 22.12 (`.nvmrc` = 22; CI roda em Node 22). `pnpm` (versão em `packageManager`) com `pnpm-lock.yaml`; sem o comando `pnpm`, rode `corepack enable`.
 - Postgres via `docker compose` (`pnpm run db:up`); porta ocupada, bcrypt nativo no Docker e a imagem de runtime sem dependências opcionais: detalhe em [`docs/claude/estrutura-e-ambiente.md`](docs/claude/estrutura-e-ambiente.md).
 - Dependência nova com binário nativo opcional (ex.: `sharp`) perde o binário na imagem de runtime: suba o container para conferir; detalhe em [`docs/claude/estrutura-e-ambiente.md`](docs/claude/estrutura-e-ambiente.md).
 
