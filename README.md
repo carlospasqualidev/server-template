@@ -81,10 +81,83 @@ Validadas com Zod em `src/config/env.ts` na subida. Obrigatória ausente derruba
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET`, `AWS_BUCKET_REGION` | não         | sem as quatro, upload responde 503            |
 | `AUDIT_RETENTION_ENABLED` (`true` / `false`: retenção diária da auditoria)         | não         | `true` (sempre desligada em teste)            |
 | `SINGLE_TENANT` (`true` / `false`: register entra na Empresa Padrão do seed)       | não         | `true` (desligada em teste)                   |
+| `POSTHOG_API_KEY` (chave de projeto do PostHog, `phc_...`)                         | não         | sem chave, o analytics fica desligado         |
+| `POSTHOG_HOST` (URL da região, ex.: `https://eu.i.posthog.com`)                    | não         | sem host, o analytics fica desligado          |
 
 Em produção o cookie de sessão é enviado com `Secure`; use HTTPS.
 
 **Empresa única (`SINGLE_TENANT`).** Ligada (padrão), quem se cadastra entra na "Empresa Padrão" do seed **sem cargo** (`permissions: []`): o admin do seed (`admin@admin.com`) concede o acesso pelos cargos. Rode `pnpm run db:seed` antes do primeiro cadastro; sem a Empresa Padrão (ou com ela excluída), o register responde 503. Com `SINGLE_TENANT=false`, cada cadastro cria a própria empresa e vira o `Administrador` dela. **Projeto que já tem dados:** ligar a flag só muda os cadastros novos, que passam a cair todos na Empresa Padrão; as empresas e os usuários existentes ficam onde estão (nada é migrado, juntado nem apagado). Num projeto que já roda multi-tenant, defina `SINGLE_TENANT=false` antes de atualizar.
+
+## Analytics (PostHog)
+
+O back envia ao PostHog o que acontece no servidor (hoje, a execução da retenção da auditoria e os erros 500), com o mesmo vocabulário e a mesma pessoa que o front e o app usam. O código está em `src/lib/analytics/`.
+
+### Como ligar num projeto novo
+
+1. Crie um projeto no PostHog (o template usa a região EU) e copie a chave de projeto (`phc_...`) e o host da região.
+2. Preencha `POSTHOG_API_KEY` e `POSTHOG_HOST` (exemplo: `https://eu.i.posthog.com`) no ambiente de produção. Só as duas do back: as do front (`VITE_*`) e as do app (`EXPO_PUBLIC_*`) ficam nos READMEs deles. Nunca coloque a chave real no repositório.
+3. Suba com `NODE_ENV=production`.
+
+O analytics só liga com as três condições juntas: `NODE_ENV=production`, chave e host. Sem chave, sem host ou fora de produção, o SDK não inicializa (sem rede e sem log) e a API sobe normalmente: é o comportamento esperado, não um defeito. A exceção é a chave sem o host em produção: fica inerte e registra um `warn` único (`POSTHOG_API_KEY sem POSTHOG_HOST: analytics desligado`). Chave e host ficam só em `src/config/env.ts` (`env.posthog`) e `.env.example`. `PROJECT_ENVIRONMENT` e `SINGLE_TENANT` estão descritas na tabela acima e não mudam aqui.
+
+### O que já vem pronto
+
+- **Propriedades globais em todo evento e exception:** `app_environment` (`PROJECT_ENVIRONMENT`), `app_platform` (sempre `"server"`), `app_name` (`PROJECT_NAME`) e `app_version` (`version` do `package.json`), registradas uma vez na criação do cliente; mais `is_internal` em cada captura e `company_id` quando há usuário na requisição.
+- **Quem age na requisição:** `requireSession` grava o usuário, a empresa e o `is_internal` no contexto da requisição. Rota protegida que captura algo sai com o `id` do usuário como `distinct_id` (o mesmo que o front e o app usam no `identify`).
+- **Evento `job_executed`:** a retenção da trilha de auditoria emite um por execução que trabalhou (inclusive a interrompida pelo tempo limite); não emite quando outra instância já a executava (`skipped`) nem quando falha. Vale para o agendamento do servidor e para `pnpm run audit:retention`. Sai sem pessoa e sem `company_id`, com `is_internal: true`.
+- **Exception do erro 500:** o ramo final do `errorHandler` reporta o erro (ver abaixo).
+- **Envio na saída:** ao encerrar (servidor ou script), a fila é drenada por até 3 segundos antes de o banco ser desconectado.
+
+O vocabulário `ANALYTICS_EVENTS` tem quatro nomes: `user_signed_in`, `user_signed_out`, `user_registered` e `job_executed`. Os três primeiros são do front e do app; **o back emite só o `job_executed`**. Não há identify no login nem `user_signed_in`/`user_registered` vindos do servidor: login e register são rotas públicas, sem usuário no contexto, e hoje não emitem nada. Não procure esses eventos do back no painel.
+
+### Como adicionar um evento
+
+1. Acrescente a constante em `ANALYTICS_EVENTS` (`src/lib/analytics/analyticsConvention.ts`). O nome do evento (`AnalyticsEventName`) deriva dela. O arquivo é o mesmo nos três templates: a mudança precisa ir igual para o front e o app.
+2. Chame `captureServerEvent` de `@/lib/analytics/analyticsIdentity`:
+
+   ```ts
+   import { ANALYTICS_EVENTS } from "@/lib/analytics/analyticsConvention";
+   import { captureServerEvent } from "@/lib/analytics/analyticsIdentity";
+
+   captureServerEvent(ANALYTICS_EVENTS.JOB_EXECUTED, { isInternal: true });
+   ```
+
+   Sem `await`: a função não lança nem devolve promessa; falha de envio vira `warn` no log. O evento sai com as propriedades globais, `company_id` e `is_internal`; propriedade própria por evento não existe hoje, e acrescentá-la é mudança no wrapper (`analyticsClient.ts`), não no ponto de chamada.
+
+3. Em requisição protegida (`requireSession`), o evento sai com a pessoa: `distinct_id` é o `id` do usuário, `company_id` vai como propriedade do evento e também como propriedade da pessoa (`$set`), e `is_internal` vem do e-mail. Em job ou rota pública não há pessoa: o evento sai com um UUID novo por evento e `processPersonProfile: false` (nunca um identificador fixo, que juntaria tudo numa pessoa só), `company_id` some e `isInternal` é o que você passar (padrão `false`; o job passa `true`).
+
+Não chame `analytics.capture` nem o SDK `posthog-node` direto: o ator, o `is_internal` e o `$set` só são preenchidos por `captureServerEvent`, e o filtro de chave proibida e a inércia (desligado, sem rede) ficam no wrapper por baixo dele. Chamando por fora, cada ponto de captura passa a montar a identidade sozinho e o evento pode sair com a pessoa errada ou sem `is_internal`.
+
+### Exception do erro 500
+
+Só o 500 genérico (erro que não é `AppError`) é reportado, e só em produção com o analytics ligado. O que sai: o nome e o código do erro (a mensagem original **não** sai), os frames da pilha (`at ...`), `request_id`, método, URL com o `search` mascarado, o `id` do usuário, `company_id` e `is_internal`. Nada de corpo, cookie ou cabeçalho. Não são reportados `AppError`, validação (400), 404, os erros do Prisma já traduzidos (`P2002`, `P2003`, `P2025`), o erro de serialização da resposta nem o cliente que desconectou (socket destruído). Rota pública com 500 (login, register) sai anônima: sem pessoa e com `is_internal: false`. Detalhe em [`docs/claude/seguranca-e-http.md`](docs/claude/seguranca-e-http.md).
+
+### O que não fazer
+
+- **Nunca** mande estas chaves em propriedade de evento: `password`, `token`, `authorization`, `cpf`, `cnpj`, `email` (`FORBIDDEN_PROPERTY_KEYS`). Hoje a barreira real é `captureServerEvent` não aceitar propriedades; o tipo `AnalyticsCapture` (recusa a chave proibida em compilação) é o contrato a adotar quando propriedade por evento for acrescentada ao wrapper. Já o `sanitizeProperties` descarta a chave proibida em qualquer caixa (`Email`, `TOKEN`) e a de valor `undefined` antes do envio: o tipo não barra a chave com valor `undefined`, então não dependa só do compilador.
+- O identificador da pessoa é o `id` do usuário no banco, nunca o e-mail.
+- Gravação de sessão (session replay) não existe no SDK de servidor: o item vale só para o front e o app.
+- Mais regras de PII (o que nunca vai a log, a erro ou ao PostHog): `CLAUDE.md`, seção LGPD e dados pessoais.
+
+### Filtro de tráfego interno (`is_internal`)
+
+A propriedade `is_internal` é `true` para quem tem e-mail `@adasoftwarehouse.com` (sem diferenciar maiúsculas) e para o job (`isInternal: true`); fora isso é `false`. Ela é propriedade do **evento**, nunca da pessoa (na pessoa vai só `company_id`). Isso é a primeira camada. A segunda, não contar esse tráfego nos relatórios, é **configuração no projeto PostHog**, não código:
+
+1. Abra as configurações do projeto no PostHog e procure o filtro de tráfego interno e de teste (o nome e o lugar do menu mudam entre versões; confira na sua tela).
+2. Acrescente a condição: propriedade de evento `is_internal` igual a `true`, para excluir esses eventos dos relatórios.
+3. Confirme num relatório que um evento com `is_internal = true` deixou de ser contado.
+
+### Canal de erro: `ERROR_LOG_URL` saiu
+
+O reporte de erro do back passou para o PostHog (exception do 500, acima) e a variável `ERROR_LOG_URL` foi removida do código, do `src/config/env.ts` e do `.env.example`. A menção aqui é só a nota de migração; o `grep` de aceite da troca vale para `src/`, `.env.example` e a configuração. Quem migra um projeto que usava a variável: remova `ERROR_LOG_URL` do ambiente e preencha `POSTHOG_API_KEY` e `POSTHOG_HOST`. O schema não é estrito, então a instância sobe mesmo com a variável antiga, mas **o 500 deixa de ser reportado, sem aviso**, até as duas novas estarem preenchidas.
+
+### Como verificar
+
+1. Com um projeto PostHog de teste (nunca o de produção), exporte `NODE_ENV=production`, `POSTHOG_API_KEY` e `POSTHOG_HOST` no terminal (PowerShell: `$env:NODE_ENV="production"`; a variável do terminal vale mais que a do `.env`).
+2. Rode `pnpm run audit:retention`. **Atenção:** ele executa a retenção de verdade, e anonimiza e apaga a trilha vencida de forma irreversível; use o banco local de desenvolvimento. O script emite `job_executed` e drena a fila no `finally`.
+3. No PostHog, abra **Live events** e confira o `job_executed` com `app_platform = server` e `is_internal = true`.
+
+A prova ponta a ponta (o mesmo usuário aparecendo a partir do front, do back e do app, o efeito do `$set` e o agrupamento da exception) é do card ADA-1.11 e não é afirmada aqui.
 
 ## Rotas atuais
 
