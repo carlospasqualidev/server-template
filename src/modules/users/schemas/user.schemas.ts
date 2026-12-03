@@ -13,8 +13,9 @@ const userIdentitySchema = z.object({
 });
 
 /**
- * Forma mínima do usuário, usada na sessão (login, register, `GET /me` e `PATCH /me`). Espelha o `IUser` do frontend,
- * que só ganha o `companyId` com o ADA-1.13 front: até lá o espelho fica um campo atrás.
+ * Forma mínima do usuário, usada na sessão (login, register, `GET /me` e `PATCH /me`). Espelha o `IUser` do frontend e
+ * do app campo a campo, `companyId` inclusive: aqui sempre presente; lá opcional, para aceitar um servidor anterior ao
+ * campo (front) ou uma sessão gravada antes dele (app).
  */
 export const userSummarySchema = userIdentitySchema.extend({
   companyId: z

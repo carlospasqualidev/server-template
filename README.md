@@ -149,7 +149,7 @@ A propriedade `is_internal` é `true` para quem tem e-mail `@adasoftwarehouse.co
 
 ### Canal de erro: `ERROR_LOG_URL` saiu
 
-O reporte de erro do back passou para o PostHog (exception do 500, acima) e a variável `ERROR_LOG_URL` foi removida do código, do `src/config/env.ts` e do `.env.example`. A menção aqui é só a nota de migração; o `grep` de aceite da troca vale para `src/`, `.env.example` e a configuração. Quem migra um projeto que usava a variável: remova `ERROR_LOG_URL` do ambiente e preencha `POSTHOG_API_KEY` e `POSTHOG_HOST`. O schema não é estrito, então a instância sobe mesmo com a variável antiga, mas **o 500 deixa de ser reportado, sem aviso**, até as duas novas estarem preenchidas.
+O reporte de erro do back passou para o PostHog (exception do 500, acima) e a variável `ERROR_LOG_URL` saiu do canal de erro e do `.env.example`. O `src/config/env.ts` só a declara como opcional para avisar quem migra: com ela ainda definida, a instância sobe e registra **um `warn` na subida**, dizendo que o canal saiu e o PostHog assumiu. Quem migra um projeto que usava a variável: remova `ERROR_LOG_URL` do ambiente e preencha `POSTHOG_API_KEY` e `POSTHOG_HOST`; até as duas novas estarem preenchidas, **o 500 não é reportado**.
 
 ### Como verificar
 

@@ -8,7 +8,7 @@ Guia para o Claude trabalhar neste backend. Este arquivo traz as regras gerais e
 
 ## Stack
 
-Node 22+ (ESM) • Fastify 5 • TypeScript strict • Zod 4 + `fastify-type-provider-zod` (um schema gera validação, tipo, serialização e OpenAPI) • Prisma 7 (PostgreSQL via driver adapter `pg`) • JWT em cookie HTTP-only (web) ou `Authorization: Bearer` (app nativo) • `@fastify/request-context` (contexto por requisição, só para a trilha de auditoria) • Swagger UI • bcrypt • AWS S3 (upload em stream) • pino • Vitest (unit sem banco e integração com Postgres descartável) • ESLint + Prettier + Husky + lint-staged • Docker Compose (Postgres).
+Node 22+ (ESM) • Fastify 5 • TypeScript strict • Zod 4 + `fastify-type-provider-zod` (um schema gera validação, tipo, serialização e OpenAPI) • Prisma 7 (PostgreSQL via driver adapter `pg`) • JWT em cookie HTTP-only (web) ou `Authorization: Bearer` (app nativo) • `@fastify/request-context` (contexto por requisição, só para a trilha de auditoria e a identidade dos eventos de analytics) • `posthog-node` (eventos e exception do 500, só em produção) • Swagger UI • bcrypt • AWS S3 (upload em stream) • pino • Vitest (unit sem banco e integração com Postgres descartável) • ESLint + Prettier + Husky + lint-staged • Docker Compose (Postgres).
 
 ## Comportamento esperado
 

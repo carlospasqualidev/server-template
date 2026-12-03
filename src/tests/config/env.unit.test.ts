@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadEnv } from "@/config/env";
+import { ERROR_LOG_URL_REMOVED_WARNING, loadEnv } from "@/config/env";
 
 /** O mínimo que a validação exige, fora do ambiente da suíte. */
 const BASE_ENV = {
@@ -107,6 +107,22 @@ describe("loadEnv", () => {
 
     it("recusa host que não seja URL", () => {
       expect(() => loadEnv({ ...BASE_ENV, ...POSTHOG_ENV, POSTHOG_HOST: "eu.i.posthog" })).toThrow("POSTHOG_HOST");
+    });
+  });
+
+  describe("ERROR_LOG_URL (removida)", () => {
+    it("ainda definida: sobe e expõe o aviso de que o canal saiu e o PostHog assumiu", () => {
+      const env = loadEnv({ ...BASE_ENV, ERROR_LOG_URL: "https://errors.example.com/hook" });
+
+      expect(env.errorLogUrlRemovedWarning).toBe(ERROR_LOG_URL_REMOVED_WARNING);
+      expect(env.errorLogUrlRemovedWarning).toContain("ERROR_LOG_URL não é mais usada");
+      expect(env.errorLogUrlRemovedWarning).toContain("PostHog");
+      expect(env).not.toHaveProperty("ERROR_LOG_URL");
+    });
+
+    it("ausente ou vazia: sem aviso", () => {
+      expect(loadEnv(BASE_ENV).errorLogUrlRemovedWarning).toBeNull();
+      expect(loadEnv({ ...BASE_ENV, ERROR_LOG_URL: "" }).errorLogUrlRemovedWarning).toBeNull();
     });
   });
 });

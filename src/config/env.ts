@@ -26,6 +26,9 @@ function splitOrigins(value: string): string[] {
     .filter(Boolean);
 }
 
+export const ERROR_LOG_URL_REMOVED_WARNING =
+  "ERROR_LOG_URL não é mais usada: o canal próprio de erro saiu e o PostHog assumiu o reporte do 500 (POSTHOG_API_KEY e POSTHOG_HOST). Remova a variável do ambiente.";
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -53,8 +56,10 @@ const envSchema = z
     SINGLE_TENANT: optionalBoolean,
     POSTHOG_API_KEY: optionalString,
     POSTHOG_HOST: optionalUrl,
+    // Removida: o reporte de erro passou para o PostHog. Declarada só para avisar na subida quem ainda a tem no ambiente.
+    ERROR_LOG_URL: optionalString,
   })
-  .transform((values) => {
+  .transform(({ ERROR_LOG_URL, ...values }) => {
     const storage =
       values.AWS_ACCESS_KEY_ID && values.AWS_SECRET_ACCESS_KEY && values.AWS_S3_BUCKET && values.AWS_BUCKET_REGION
         ? {
@@ -95,6 +100,11 @@ const envSchema = z
        * do banco vazio, sem a Empresa Padrão).
        */
       singleTenant: values.SINGLE_TENANT ?? !isTest,
+      /**
+       * Aviso de migração, ou `null`: `ERROR_LOG_URL` ainda definida no ambiente não faz mais nada. O `server.ts` o
+       * registra uma vez, na subida, para o 500 não deixar de ser reportado em silêncio.
+       */
+      errorLogUrlRemovedWarning: ERROR_LOG_URL ? ERROR_LOG_URL_REMOVED_WARNING : null,
     };
   });
 

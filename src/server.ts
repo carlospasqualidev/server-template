@@ -11,6 +11,10 @@ import { syncPermissionCatalogService } from "@/modules/permissions/services/syn
 
 const app = buildApp();
 
+if (env.errorLogUrlRemovedWarning) {
+  app.log.warn(env.errorLogUrlRemovedWarning);
+}
+
 /** Encerra pelo `app.close()`: os `onClose` param a retenção em curso (fim do lote) e só depois desconectam o banco. */
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
   app.log.info(`${signal} recebido, encerrando...`);
