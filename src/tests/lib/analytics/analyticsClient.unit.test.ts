@@ -7,6 +7,7 @@ import { ANALYTICS_EVENTS } from "@/lib/analytics/analyticsConvention";
 const posthogMock = vi.hoisted(() => {
   const client = {
     capture: vi.fn(),
+    captureException: vi.fn(),
     register: vi.fn(),
     shutdown: vi.fn(),
     on: vi.fn(),
@@ -49,6 +50,7 @@ function createLogger() {
 beforeEach(() => {
   PostHog.mockClear();
   client.capture.mockReset();
+  client.captureException.mockReset();
   client.register.mockReset().mockResolvedValue(undefined);
   client.shutdown.mockReset().mockResolvedValue(undefined);
   client.on.mockReset();
@@ -283,6 +285,107 @@ describe("createAnalytics: ativo", () => {
 
     expect(eventName).toBe("error");
     expect(logger.warn).toHaveBeenCalledWith({ err: failure }, "Falha ao enviar eventos ao PostHog");
+  });
+});
+
+describe("createAnalytics: captureException", () => {
+  const EXCEPTION_PROPERTIES = {
+    company_id: "company-1",
+    is_internal: false,
+    request_id: "req-1",
+    http_method: "GET",
+    url: "/api/client/users?search=[omitido]",
+  };
+
+  function exceptionInput(error = new Error("P1001")) {
+    return { distinctId: "user-1", error, properties: EXCEPTION_PROPERTIES };
+  }
+
+  it("inerte (fora de produção ou sem chave): não instancia o SDK nem loga", async () => {
+    const logger = createLogger();
+
+    for (const overrides of [{ isProduction: false }, { posthog: null }]) {
+      const analytics = createAnalytics({ ...ACTIVE_DEPS, ...overrides });
+      analytics.start(logger);
+      expect(analytics.captureException(exceptionInput())).toBeUndefined();
+    }
+    await flushPromises();
+
+    expect(PostHog).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it("envia o próprio erro ao `captureException` do SDK, com `distinctId` e as propriedades da requisição", async () => {
+    const analytics = createAnalytics(ACTIVE_DEPS);
+    const error = new Error("P1001");
+
+    analytics.captureException({ ...exceptionInput(error), personProperties: { company_id: "company-1" } });
+    await flushPromises();
+
+    expect(client.captureException).toHaveBeenCalledTimes(1);
+    expect(client.captureException).toHaveBeenCalledWith(error, {
+      distinctId: "user-1",
+      properties: { ...EXCEPTION_PROPERTIES, $set: { company_id: "company-1" } },
+    });
+    expect(client.capture).not.toHaveBeenCalled();
+  });
+
+  it("anônima: `processPersonProfile: false` vai em `options.process_person_profile`", async () => {
+    const analytics = createAnalytics(ACTIVE_DEPS);
+    const { company_id: _companyId, ...anonymousProperties } = EXCEPTION_PROPERTIES;
+
+    analytics.captureException({
+      distinctId: "anon-1",
+      error: new Error("unknown"),
+      properties: anonymousProperties,
+      processPersonProfile: false,
+    });
+    await flushPromises();
+
+    expect(client.captureException.mock.calls[0]?.[1]).toEqual({
+      distinctId: "anon-1",
+      properties: anonymousProperties,
+      options: { process_person_profile: false },
+    });
+  });
+
+  it("propriedades passam pela mesma limpeza: sem chave proibida nem `undefined`", async () => {
+    const analytics = createAnalytics(ACTIVE_DEPS);
+    const properties = {
+      ...EXCEPTION_PROPERTIES,
+      company_id: undefined,
+      Authorization: "Bearer abc",
+      email: "maria@example.com",
+    } as unknown as typeof EXCEPTION_PROPERTIES;
+
+    analytics.captureException({ ...exceptionInput(), properties });
+    await flushPromises();
+
+    expect(Object.keys(client.captureException.mock.calls[0]?.[1].properties).sort()).toEqual([
+      "http_method",
+      "is_internal",
+      "request_id",
+      "url",
+    ]);
+  });
+
+  it("`captureException` do SDK que lança: não propaga e avisa; depois do `shutdown`, não envia", async () => {
+    const failure = new Error("fila cheia");
+    client.captureException.mockImplementationOnce(() => {
+      throw failure;
+    });
+    const logger = createLogger();
+    const analytics = createAnalytics(ACTIVE_DEPS);
+    analytics.start(logger);
+
+    expect(() => analytics.captureException(exceptionInput())).not.toThrow();
+    await flushPromises();
+    await analytics.shutdown(100);
+    analytics.captureException(exceptionInput());
+    await flushPromises();
+
+    expect(logger.warn).toHaveBeenCalledWith({ err: failure }, "Falha ao enfileirar exception no PostHog");
+    expect(client.captureException).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -74,11 +74,10 @@ Validadas com Zod em `src/config/env.ts` na subida. Obrigatória ausente derruba
 | `PORT`                                                                             | não         | `8080`                                        |
 | `NODE_ENV` (`development` / `test` / `production`)                                 | não         | `development`                                 |
 | `PROJECT_NAME`                                                                     | não         | `Server`                                      |
-| `PROJECT_ENVIRONMENT` (rótulo enviado ao log de erros)                             | não         | valor de `NODE_ENV`                           |
+| `PROJECT_ENVIRONMENT` (`app_environment` dos eventos e erros no PostHog)           | não         | valor de `NODE_ENV`                           |
 | `LOG_LEVEL`                                                                        | não         | `debug` em dev, `info` em produção            |
 | `SESSION_TTL_HOURS`                                                                | não         | `12`                                          |
 | `CORS_ORIGINS` (lista separada por vírgula; `*` é recusado)                        | não         | `http://localhost:5173,http://localhost:4173` |
-| `ERROR_LOG_URL` (POST de erros 500, só em produção)                                | não         |                                               |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET`, `AWS_BUCKET_REGION` | não         | sem as quatro, upload responde 503            |
 | `AUDIT_RETENTION_ENABLED` (`true` / `false`: retenção diária da auditoria)         | não         | `true` (sempre desligada em teste)            |
 | `SINGLE_TENANT` (`true` / `false`: register entra na Empresa Padrão do seed)       | não         | `true` (desligada em teste)                   |

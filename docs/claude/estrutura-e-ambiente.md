@@ -18,7 +18,7 @@ src/
 │   └── requirePermission.ts # preHandler por rota: requirePermission(nome) / requireAnyPermission([nomes]) → 403
 ├── lib/                    # infraestrutura compartilhada; NÃO importa de modules/
 │   ├── prisma.ts           # client único + `notDeleted`
-│   ├── errors/             # AppError e filhos, assertExists, errorHandler, reportError
+│   ├── errors/             # AppError e filhos, assertExists, errorHandler (o 500 vai ao PostHog por `captureServerException`)
 │   ├── http/               # pagination, query (search/boolean/csv/intervalo de datas), responses (erro, message, data), security (`sessionSecurity`: cookie ou Bearer no OpenAPI)
 │   ├── validation/         # primitivos Zod pt-BR (email, senha, cpf, cnpj, cep, telefone, URL de imagem, datas)
 │   ├── auth/               # password (bcrypt), session (JWT, cookie ou Bearer, openSession), authenticatedUser

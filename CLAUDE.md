@@ -63,7 +63,7 @@ O que torna uma tarefa e uma entrega prontas (loop por tarefa, testes que a tare
 | [`docs/conventions.md#upload`](docs/conventions.md#upload) | Ao mexer em upload ou em campo de URL de imagem |
 | [`docs/conventions.md#contrato-com-os-clientes-frontend-web-e-app`](docs/conventions.md#contrato-com-os-clientes-frontend-web-e-app) | Antes de mudar formato de resposta, nome de rota ou de campo que o frontend ou o app consomem |
 | [`docs/conventions.md#swagger--openapi`](docs/conventions.md#swagger--openapi) | Ao mexer em `describe()`, tags, segurança no OpenAPI ou no `docs/openapi.json` |
-| [`docs/claude/seguranca-e-http.md`](docs/claude/seguranca-e-http.md) | Antes de mexer em CORS, Helmet, `app.ts`, logger, `reportError`, query string com texto livre, trilha de auditoria ou erro do roteador, e sempre que a tarefa loga um campo ou o manda a log, erro ou reporte. Veio deste arquivo: **Error handling** (erro do roteador), **Segurança** (Helmet, CORS e métodos), **LGPD e dados pessoais (PII)** (máscara do `search`, exceção do `search` na query, trilha de auditoria completa) |
+| [`docs/claude/seguranca-e-http.md`](docs/claude/seguranca-e-http.md) | Antes de mexer em CORS, Helmet, `app.ts`, logger, reporte de erro, query string com texto livre, trilha de auditoria ou erro do roteador, e sempre que a tarefa loga um campo ou o manda a log, erro ou reporte. Veio deste arquivo: **Error handling** (erro do roteador), **Segurança** (Helmet, CORS e métodos), **LGPD e dados pessoais (PII)** (máscara do `search`, exceção do `search` na query, trilha de auditoria completa) |
 | [`docs/claude/banco-e-desempenho.md`](docs/claude/banco-e-desempenho.md) | Antes de criar entidade ou migration, de adicionar `where`/`orderBy`, de escrever lista sem `take` ou de usar SQL tagueado. Veio deste arquivo: **Performance** (exceções da listagem paginada e `DELETE ... RETURNING`; exceções dos índices) |
 | [`docs/claude/estrutura-e-ambiente.md`](docs/claude/estrutura-e-ambiente.md) | Antes de criar pasta, módulo ou camada nova, de procurar um script fora dos do dia a dia, de adicionar dependência nova, de mexer no `Dockerfile` ou de subir o Postgres em outra porta. Veio deste arquivo: **Estrutura de pastas** (árvore e módulos atuais), **Scripts** (tabela completa), **Ambiente** (porta do Postgres, bcrypt no Docker, imagem de runtime) |
 
@@ -110,7 +110,7 @@ O que torna uma tarefa e uma entrega prontas (loop por tarefa, testes que a tare
 
 - **Lance, não responda.** Em service, hook ou controller, lance um `AppError` de `@/lib/errors`: `BadRequestError` (400), `UnauthorizedError` (401), `ForbiddenError` (403), `NotFoundError` (404), `ConflictError` (409), `ServiceUnavailableError` (503). Nunca `reply.status(4xx).send(...)` fora do `errorHandler`.
 - A resposta de erro é sempre `{ message, details?, issues? }` com `message` em pt-BR pronta para o toast do frontend. Nunca stack, nome de tabela, SQL ou dado pessoal na mensagem.
-- Tudo que não é `AppError` vira **500 genérico**, é logado com `request.log.error` e reportado a `ERROR_LOG_URL` (produção). Não engula erro com `catch` vazio; se precisa continuar, logue com `warn`.
+- Tudo que não é `AppError` vira **500 genérico**, é logado com `request.log.error` e reportado ao PostHog como exception (produção; `captureServerException`), salvo cliente que desconectou ou cancelou. Não engula erro com `catch` vazio; se precisa continuar, logue com `warn`.
 - **Não trate validação à mão.** O schema Zod da rota responde 400 com `issues: [{ path, message }]`.
 - Erros do Prisma com significado HTTP já são traduzidos (`P2002` → 409, `P2025` → 404, `P2003` → 400). Prefira mesmo assim checar antes (`findUnique` + `ConflictError`) para dar mensagem específica.
 - **Erro do roteador** (parâmetro de rota longo demais, URL com codificação inválida) acontece antes da rota e dos hooks e passa por `frameworkErrorHandler`, que repõe os cabeçalhos do helmet e do CORS; a resposta usa a mensagem de `fastifyErrorMessages`, nunca a original do Fastify; detalhe em [`docs/claude/seguranca-e-http.md`](docs/claude/seguranca-e-http.md).
@@ -140,7 +140,7 @@ O ESLint (`security/detect-object-injection`) sinaliza `obj[key]` / `arr[i]` qua
 
 ### LGPD e dados pessoais (PII)
 
-Produto pt-BR opera sob a LGPD. Considere PII e **proibido logar** em qualquer canal (pino, `ERROR_LOG_URL`, mensagem de erro, query string):
+Produto pt-BR opera sob a LGPD. Considere PII e **proibido logar** em qualquer canal (pino, PostHog, mensagem de erro, query string):
 
 - **Identificadores**: nome completo, CPF, CNPJ de pessoa física, RG, CNH, passaporte.
 - **Contato**: e-mail, telefone, endereço, CEP.
@@ -152,7 +152,7 @@ Regras práticas:
 
 - O logger já redige `cookie`, `authorization` e `set-cookie` (`src/config/logger.ts`). Não logue `request.body` de rotas com PII.
 - **O termo de busca é mascarado no log** (`serializeRequestForLog`, `maskSearchInUrl`, `maskSearchInText`): só `search` é mascarado, e URL nova em log ou reporte passa pela máscara; detalhe em [`docs/claude/seguranca-e-http.md`](docs/claude/seguranca-e-http.md).
-- `reportError` envia só `requestId`, método, URL (com a busca mascarada) e **id** do usuário. Mantenha assim.
+- A exception do erro 500 no PostHog leva só o nome e o código do erro (nunca a mensagem original), os frames da pilha, `request_id`, método, URL (com a busca mascarada), **id** do usuário, `company_id` e `is_internal`. Nada de corpo, cookie ou cabeçalho. Mantenha assim.
 - Mensagem de erro não ecoa o input: `"E-mail já cadastrado."`, nunca `"O e-mail x@y.com já existe."`.
 - Query string nunca leva PII (`?email=` vira log de servidor). Use body em POST. A única exceção é `search`, mascarado no log; parâmetro novo com PII não entra na query; detalhe em [`docs/claude/seguranca-e-http.md`](docs/claude/seguranca-e-http.md).
 - Seeds e factories usam dados fictícios (`@example.com`).

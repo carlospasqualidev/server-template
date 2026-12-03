@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { requestContext } from "@fastify/request-context";
 import { type FastifyRequest } from "fastify";
 
-import { analytics } from "@/lib/analytics/analyticsClient";
+import { maskSearchInUrl } from "@/config/logger";
+import { type AnalyticsCaptureInput, analytics } from "@/lib/analytics/analyticsClient";
 import { type AnalyticsEventName } from "@/lib/analytics/analyticsConvention";
 import { type AuthenticatedUser } from "@/lib/auth/authenticatedUser";
 
@@ -50,23 +51,54 @@ export function setAnalyticsActor(
  * (`processPersonProfile: false`): um literal fixo juntaria todo evento do sistema numa pessoa só. Não lança.
  */
 export function captureServerEvent(event: AnalyticsEventName, options: CaptureServerEventOptions = {}): void {
+  const { properties, ...identity } = resolveIdentity(options.isInternal ?? false);
+
+  analytics.capture({ ...identity, event, properties });
+}
+
+/** A requisição em que o erro aconteceu. Nada de corpo, cookie ou cabeçalho. */
+export interface ServerExceptionContext {
+  requestId: string;
+  method: string;
+  /** A URL como chegou: a busca (`search`) é mascarada aqui. */
+  url: string;
+}
+
+/**
+ * Registra um erro 500 como exception do PostHog, com a mesma identidade de `captureServerEvent` (usuário do contexto
+ * ou anônimo, sem pessoa e `is_internal: false`). `error` já vem sem a mensagem original: o SDK lê `name`, `message` e
+ * `stack` dele. Não lança.
+ */
+export function captureServerException(error: Error, context: ServerExceptionContext): void {
+  const { properties, ...identity } = resolveIdentity(false);
+
+  analytics.captureException({
+    ...identity,
+    error,
+    properties: {
+      ...properties,
+      request_id: context.requestId,
+      http_method: context.method,
+      url: maskSearchInUrl(context.url),
+    },
+  });
+}
+
+/** Identidade do evento: o usuário do contexto da requisição ou, sem ele, um UUID novo por evento e sem pessoa. */
+function resolveIdentity(anonymousIsInternal: boolean): Omit<AnalyticsCaptureInput, "event"> {
   const actor = requestContext.get("analytics");
 
   if (!actor) {
-    analytics.capture({
+    return {
       distinctId: randomUUID(),
-      event,
-      properties: { is_internal: options.isInternal ?? false },
+      properties: { is_internal: anonymousIsInternal },
       processPersonProfile: false,
-    });
-
-    return;
+    };
   }
 
-  analytics.capture({
+  return {
     distinctId: actor.userId,
-    event,
     properties: { company_id: actor.companyId, is_internal: actor.isInternal },
     personProperties: { company_id: actor.companyId },
-  });
+  };
 }

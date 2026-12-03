@@ -45,7 +45,6 @@ const envSchema = z
         (value) => !splitOrigins(value).includes("*"),
         "CORS_ORIGINS não aceita `*`: a sessão usa cookie (credenciais); liste as origens permitidas.",
       ),
-    ERROR_LOG_URL: optionalUrl,
     AWS_ACCESS_KEY_ID: optionalString,
     AWS_SECRET_ACCESS_KEY: optionalString,
     AWS_S3_BUCKET: optionalString,

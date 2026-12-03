@@ -3,8 +3,8 @@ import { hasZodFastifySchemaValidationErrors, isResponseSerializationError } fro
 
 import { MAX_UPLOAD_FILE_SIZE_IN_BYTES } from "@/config/constants";
 import { maskSearchInText } from "@/config/logger";
+import { captureServerException } from "@/lib/analytics/analyticsIdentity";
 import { AppError } from "@/lib/errors/appError";
-import { reportError } from "@/lib/errors/reportError";
 
 const GENERIC_MESSAGE = "Oops! Encontramos um problema e nossa equipe foi notificada.";
 
@@ -101,6 +101,82 @@ function errorForLog(error: Error, url: string): Error {
   return masked;
 }
 
+/** Códigos de conexão caída ou operação cancelada. Sozinhos não bastam: ver `isClientDisconnect`. */
+const DISCONNECT_ERROR_CODES = new Set([
+  "ECONNRESET",
+  "ECONNABORTED",
+  "EPIPE",
+  "ERR_STREAM_PREMATURE_CLOSE",
+  "ABORT_ERR",
+]);
+
+/**
+ * Cliente que desconectou ou cancelou: não é defeito do servidor. Responde 500 e loga, mas não vira exception. O código
+ * só conta com o cliente caído de fato: o mesmo `ECONNRESET` vindo de uma integração (S3, banco) com o cliente ainda
+ * conectado é defeito e é capturado. "Caído" segue o critério do Fastify (`lib/wrap-thenable.js`): socket destruído.
+ * `request.raw.destroyed` não serve: o Node destrói o stream da requisição depois de ler o corpo, com o cliente
+ * conectado.
+ */
+function isClientDisconnect(error: unknown, request: FastifyRequest): boolean {
+  const isDisconnectError =
+    DISCONNECT_ERROR_CODES.has(readErrorCode(error)) || (error as { name?: unknown }).name === "AbortError";
+  const socket = request.raw.socket as FastifyRequest["raw"]["socket"] | undefined;
+
+  return isDisconnectError && socket?.destroyed === true;
+}
+
+/**
+ * Linha de frame do V8: `at ...` terminando em `:linha:coluna` (com ou sem `)`), em `(native)` ou em `<anonymous>`.
+ * Uma linha da mensagem que só começa com `at ` (`    at fulano@x.com`) não passa.
+ */
+const V8_STACK_FRAME = /^\s+at .*(?::\d+:\d+\)?|\(native\)|<anonymous>\)?)$/;
+
+/**
+ * Só os frames da pilha. A pilha do V8 começa com `<name>: <message>`, e a mensagem pode ter várias linhas (a do
+ * Prisma tem): os frames são procurados só depois dela, e só no formato de frame, para que uma linha da mensagem
+ * parecida com frame não passe (inclusive quando a mensagem foi cortada depois de a pilha ser lida).
+ */
+function stackFrames(error: Error): string[] {
+  const { stack, message } = error as { stack?: unknown; message?: unknown };
+
+  if (typeof stack !== "string") {
+    return [];
+  }
+
+  const messageStart = typeof message === "string" && message ? stack.indexOf(message) : -1;
+
+  // Mensagem vazia ou que não está na pilha (trocada depois de criar o erro): a primeira linha da pilha pode ter a
+  // mensagem antiga, de tamanho desconhecido, e não dá para separar dela os frames com segurança.
+  if (messageStart === -1) {
+    return [];
+  }
+
+  return stack
+    .slice(messageStart + String(message).length)
+    .split("\n")
+    .filter((line) => V8_STACK_FRAME.test(line));
+}
+
+/**
+ * O erro como vai ao PostHog: só o nome e o código. A mensagem original (que pode ter e-mail, SQL, o valor de um
+ * campo) não sai em lugar nenhum: nem no `message`, nem na primeira linha da pilha. Os frames (`at ...`) ficam, para o
+ * agrupamento e a origem. Valor lançado que não é `Error` vira `Error: unknown`, sem pilha.
+ */
+function toReportableError(error: unknown): Error {
+  if (!(error instanceof Error)) {
+    return Object.assign(new Error("unknown"), { stack: undefined });
+  }
+
+  const name = typeof error.name === "string" && error.name ? error.name : "Error";
+  const message = readErrorCode(error) || "unknown";
+  const frames = stackFrames(error);
+  const reportable = new Error(message);
+  reportable.name = name;
+  reportable.stack = frames.length > 0 ? [`${name}: ${message}`, ...frames].join("\n") : undefined;
+
+  return reportable;
+}
+
 /**
  * Tradutor único de erro → resposta HTTP `{ message, ... }`.
  * Ordem: AppError → validação Zod (400) → serialização (500, bug de contrato) → Prisma → erros do Fastify (4xx) → 500.
@@ -152,12 +228,14 @@ export function errorHandler(error: FastifyError | Error, request: FastifyReques
   }
 
   request.log.error({ err: error }, "Erro não tratado");
-  void reportError(error, {
-    requestId: String(request.id),
-    method: request.method,
-    url: request.url,
-    userId: request.user?.id,
-  });
+
+  if (!isClientDisconnect(error, request)) {
+    captureServerException(toReportableError(error), {
+      requestId: String(request.id),
+      method: request.method,
+      url: request.url,
+    });
+  }
 
   return reply.status(500).send({ message: GENERIC_MESSAGE });
 }

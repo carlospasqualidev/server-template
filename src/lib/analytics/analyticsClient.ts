@@ -16,11 +16,9 @@ export interface AnalyticsLogger {
   warn(object: object, message: string): void;
 }
 
-/** Um evento do back. As globais de app (`app_*`) vão pelo `register()` do cliente; aqui só o que muda por evento. */
-export interface AnalyticsCaptureInput {
+/** Quem gerou o evento: comum ao evento de produto e à exception. */
+interface AnalyticsIdentityInput {
   distinctId: string;
-  event: AnalyticsEventName;
-  properties: Pick<AnalyticsGlobalProperties, "company_id" | "is_internal">;
   /**
    * Propriedades da pessoa, enviadas em `properties.$set` (idempotente: pode ir em todo evento). Só `company_id`; nunca
    * nome nem e-mail. Sem nada a enviar, o `$set` não vai.
@@ -30,11 +28,34 @@ export interface AnalyticsCaptureInput {
   processPersonProfile?: boolean;
 }
 
+/** Um evento do back. As globais de app (`app_*`) vão pelo `register()` do cliente; aqui só o que muda por evento. */
+export interface AnalyticsCaptureInput extends AnalyticsIdentityInput {
+  event: AnalyticsEventName;
+  properties: Pick<AnalyticsGlobalProperties, "company_id" | "is_internal">;
+}
+
+/** Propriedades de uma exception do back: as do evento e as da requisição em que ela aconteceu. */
+export interface AnalyticsExceptionProperties extends Pick<AnalyticsGlobalProperties, "company_id" | "is_internal"> {
+  request_id: string;
+  http_method: string;
+  /** Com a busca (`search`) mascarada, como no log de requisição. */
+  url: string;
+}
+
+/** Um erro do back (500). O SDK monta a exception só do `name`, `message` e `stack` de `error`. */
+export interface AnalyticsExceptionInput extends AnalyticsIdentityInput {
+  /** Já sem dado de usuário: quem chama tira a mensagem original (ver `errorHandler`). */
+  error: Error;
+  properties: AnalyticsExceptionProperties;
+}
+
 export interface Analytics {
   /** Liga o logger (o `buildApp` passa o `app.log`) e, quando ativo, cria o cliente. Repetido, só troca o logger. */
   start(logger: AnalyticsLogger): void;
   /** Enfileira o evento. Não lança e não devolve promessa: falha vai para o log com `warn`. */
   capture(input: AnalyticsCaptureInput): void;
+  /** Enfileira a exception, nas mesmas regras de `capture` (inerte, não lança, limpeza das propriedades). */
+  captureException(input: AnalyticsExceptionInput): void;
   /** Envia a fila e encerra o cliente, com espera máxima de `timeoutMs`. Não rejeita; depois da primeira, não faz nada. */
   shutdown(timeoutMs?: number): Promise<void>;
 }
@@ -68,6 +89,28 @@ function sanitizeProperties(properties: object): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(properties).filter(([key, value]) => value !== undefined && !FORBIDDEN_KEYS.has(key.toLowerCase())),
   );
+}
+
+interface PreparedDelivery {
+  distinctId: string;
+  properties: Record<string, unknown>;
+  options?: { process_person_profile: boolean };
+}
+
+/** Identidade e propriedades no formato do SDK, já limpas: o mesmo para o evento e para a exception. */
+function prepareDelivery(input: AnalyticsIdentityInput & { properties: object }): PreparedDelivery {
+  const personProperties = sanitizeProperties(input.personProperties ?? {});
+
+  return {
+    distinctId: input.distinctId,
+    properties: {
+      ...sanitizeProperties(input.properties),
+      ...(Object.keys(personProperties).length > 0 ? { $set: personProperties } : {}),
+    },
+    ...(input.processPersonProfile === undefined
+      ? {}
+      : { options: { process_person_profile: input.processPersonProfile } }),
+  };
 }
 
 /**
@@ -125,6 +168,23 @@ export function createAnalytics(deps: AnalyticsDeps): Analytics {
     return active;
   }
 
+  /** Envia pelo cliente ativo, encadeado no `register()`: o que sai antes de ele terminar já leva as globais. */
+  function enqueue(send: (client: PostHog) => void, failureMessage: string): void {
+    if (closed) {
+      return;
+    }
+
+    const current = ensureActiveClient();
+
+    if (!current) {
+      return;
+    }
+
+    current.registered
+      .then(() => send(current.client))
+      .catch((error: unknown) => logger.warn({ err: error }, failureMessage));
+  }
+
   return {
     start(appLogger) {
       logger = appLogger;
@@ -135,33 +195,16 @@ export function createAnalytics(deps: AnalyticsDeps): Analytics {
     },
 
     capture(input) {
-      if (closed) {
-        return;
-      }
+      const { distinctId, properties, options } = prepareDelivery(input);
+      const message = { distinctId, event: input.event, properties, ...(options ? { options } : {}) };
 
-      const current = ensureActiveClient();
+      enqueue((client) => client.capture(message), "Falha ao enfileirar evento no PostHog");
+    },
 
-      if (!current) {
-        return;
-      }
+    captureException(input) {
+      const delivery = prepareDelivery(input);
 
-      const personProperties = sanitizeProperties(input.personProperties ?? {});
-      const message = {
-        distinctId: input.distinctId,
-        event: input.event,
-        properties: {
-          ...sanitizeProperties(input.properties),
-          ...(Object.keys(personProperties).length > 0 ? { $set: personProperties } : {}),
-        },
-        ...(input.processPersonProfile === undefined
-          ? {}
-          : { options: { process_person_profile: input.processPersonProfile } }),
-      };
-
-      // Encadeado no `register()`: o evento disparado antes de ele terminar já sai com as globais.
-      current.registered
-        .then(() => current.client.capture(message))
-        .catch((error: unknown) => logger.warn({ err: error }, "Falha ao enfileirar evento no PostHog"));
+      enqueue((client) => client.captureException(input.error, delivery), "Falha ao enfileirar exception no PostHog");
     },
 
     async shutdown(timeoutMs = ANALYTICS_SHUTDOWN_TIMEOUT_MS) {
