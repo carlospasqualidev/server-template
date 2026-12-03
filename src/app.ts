@@ -63,7 +63,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.decorateRequest("user", null);
 
   // Contexto por requisição (AsyncLocalStorage): leva requestId, IP, user-agent e, depois do `requireSession`, o autor
-  // até a gravação da trilha de auditoria. Só a auditoria lê; regra de negócio recebe dados por argumento.
+  // até a gravação da trilha de auditoria (chave `audit`) e quem age nos eventos de analytics (chave `analytics`, lida
+  // por `captureServerEvent`). Só esses dois leem; regra de negócio recebe dados por argumento.
   app.register(fastifyRequestContext, {
     defaultStoreValues: (request) => ({ audit: buildAuditRequestMetadata(request) }),
   });

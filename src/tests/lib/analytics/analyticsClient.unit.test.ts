@@ -191,6 +191,40 @@ describe("createAnalytics: ativo", () => {
     expect(Object.keys(client.capture.mock.calls[0]?.[0].properties)).toEqual(["is_internal"]);
   });
 
+  it("`personProperties` vai em `properties.$set` (propriedade de pessoa do PostHog)", async () => {
+    const analytics = createAnalytics(ACTIVE_DEPS);
+
+    analytics.capture({ ...CAPTURE_INPUT, personProperties: { company_id: "company-1" } });
+    await flushPromises();
+
+    expect(client.capture).toHaveBeenCalledWith({
+      distinctId: "user-1",
+      event: "user_signed_in",
+      properties: { company_id: "company-1", is_internal: false, $set: { company_id: "company-1" } },
+    });
+  });
+
+  it("`$set` passa pela mesma limpeza: sem chave proibida em qualquer caixa, e não vai quando fica vazio", async () => {
+    const analytics = createAnalytics(ACTIVE_DEPS);
+    const withForbidden = {
+      company_id: "company-1",
+      Email: "maria@example.com",
+      cpf: "12345678909",
+    } as unknown as { company_id: string };
+    const onlyForbidden = { company_id: undefined, email: "maria@example.com" } as unknown as { company_id: string };
+
+    analytics.capture({ ...CAPTURE_INPUT, personProperties: withForbidden });
+    analytics.capture({ ...CAPTURE_INPUT, personProperties: onlyForbidden });
+    analytics.capture({ ...CAPTURE_INPUT, personProperties: {} });
+    await flushPromises();
+
+    expect(client.capture.mock.calls.map(([message]) => message.properties)).toEqual([
+      { company_id: "company-1", is_internal: false, $set: { company_id: "company-1" } },
+      { company_id: "company-1", is_internal: false },
+      { company_id: "company-1", is_internal: false },
+    ]);
+  });
+
   it("evento antes de o `register()` terminar espera por ele", async () => {
     let finishRegister: () => void = () => undefined;
     client.register.mockReturnValueOnce(

@@ -21,6 +21,11 @@ export interface AnalyticsCaptureInput {
   distinctId: string;
   event: AnalyticsEventName;
   properties: Pick<AnalyticsGlobalProperties, "company_id" | "is_internal">;
+  /**
+   * Propriedades da pessoa, enviadas em `properties.$set` (idempotente: pode ir em todo evento). Só `company_id`; nunca
+   * nome nem e-mail. Sem nada a enviar, o `$set` não vai.
+   */
+  personProperties?: Pick<AnalyticsGlobalProperties, "company_id">;
   /** `false` envia o evento sem criar nem atualizar pessoa no PostHog (evento sem usuário, como o de job). */
   processPersonProfile?: boolean;
 }
@@ -140,10 +145,14 @@ export function createAnalytics(deps: AnalyticsDeps): Analytics {
         return;
       }
 
+      const personProperties = sanitizeProperties(input.personProperties ?? {});
       const message = {
         distinctId: input.distinctId,
         event: input.event,
-        properties: sanitizeProperties(input.properties),
+        properties: {
+          ...sanitizeProperties(input.properties),
+          ...(Object.keys(personProperties).length > 0 ? { $set: personProperties } : {}),
+        },
         ...(input.processPersonProfile === undefined
           ? {}
           : { options: { process_person_profile: input.processPersonProfile } }),

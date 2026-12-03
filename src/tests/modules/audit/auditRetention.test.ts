@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type App } from "@/app";
+import { analytics } from "@/lib/analytics/analyticsClient";
 import { prisma } from "@/lib/prisma";
 import {
   AUDIT_RETENTION_LOCK_NAME,
@@ -431,6 +432,56 @@ describe("runAuditRetentionService", () => {
 
     expect(result).toEqual({ skipped: false, companies: 1, anonymized: 0, deleted: 2, interrupted: "aborted" });
     expect(await findAuditLogs(company.id)).toHaveLength(1);
+  });
+
+  describe("evento `job_executed`", () => {
+    const JOB_EXECUTED_CAPTURE = {
+      distinctId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+      event: "job_executed",
+      properties: { is_internal: true },
+      processPersonProfile: false,
+    };
+
+    function spyOnCapture() {
+      return vi.spyOn(analytics, "capture").mockImplementation(() => undefined);
+    }
+
+    it("sai uma vez ao fim da execução concluída e da interrompida, sem pessoa e só com `is_internal`", async () => {
+      const company = await createCompany();
+
+      for (let index = 0; index < 3; index += 1) {
+        await createUserUpdateLog(company.id, monthsAgo(61));
+      }
+
+      const captureSpy = spyOnCapture();
+      const interrupted = await runAuditRetentionService({ now: NOW, batchSize: 2, signal: AbortSignal.abort() });
+      const completed = await runAuditRetentionService({ now: NOW });
+
+      expect(interrupted.interrupted).toBe("aborted");
+      expect(completed.interrupted).toBeNull();
+      expect(captureSpy.mock.calls).toEqual([[JOB_EXECUTED_CAPTURE], [JOB_EXECUTED_CAPTURE]]);
+      expect(captureSpy.mock.calls[0]?.[0].distinctId).not.toBe(captureSpy.mock.calls[1]?.[0].distinctId);
+    });
+
+    it("não sai quando a execução é `skipped` (outra com a trava)", async () => {
+      await createCompany();
+      const captureSpy = spyOnCapture();
+
+      const result = await whileAnotherRunHoldsTheLock(() => runAuditRetentionService({ now: NOW }));
+
+      expect(result.skipped).toBe(true);
+      expect(captureSpy).not.toHaveBeenCalled();
+    });
+
+    it("não sai quando a execução falha", async () => {
+      await createCompany();
+      const captureSpy = spyOnCapture();
+      vi.spyOn(prisma.company, "findMany").mockRejectedValueOnce(new Error("falha simulada"));
+
+      await expect(runAuditRetentionService({ now: NOW })).rejects.toThrow("falha simulada");
+
+      expect(captureSpy).not.toHaveBeenCalled();
+    });
   });
 
   it("duas execuções simultâneas não duplicam trabalho", async () => {

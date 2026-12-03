@@ -24,7 +24,7 @@ src/
 │   ├── auth/               # password (bcrypt), session (JWT, cookie ou Bearer, openSession), authenticatedUser
 │   ├── audit/              # contexto da requisição para a trilha (auditContext), cura do antes/depois (auditSnapshot), corte da retenção (auditRetention)
 │   ├── jobs/               # agendamento diário em UTC no processo, preso ao encerramento do app (dailySchedule); quem agenda é o server.ts
-│   ├── analytics/          # vocabulário de analytics igual nos três templates (analyticsConvention): eventos, plataformas, chaves proibidas, tipos do payload; cliente único do PostHog (analyticsClient, `posthog-node`): inerte fora de produção ou sem POSTHOG_API_KEY e POSTHOG_HOST, globais por `register()`, drenado no `onClose` do app
+│   ├── analytics/          # vocabulário de analytics igual nos três templates (analyticsConvention): eventos, plataformas, chaves proibidas, tipos do payload; cliente único do PostHog (analyticsClient, `posthog-node`): inerte fora de produção ou sem POSTHOG_API_KEY e POSTHOG_HOST, globais por `register()`, drenado no `onClose` do app e no fim do `audit:retention`; identidade e ponto de captura do servidor (analyticsIdentity): `requireSession` grava quem age no contexto da requisição (chave `analytics`, sem e-mail), `captureServerEvent(evento, { isInternal? })` sai com `distinctId` = `user.id`, `company_id` e `$set` da empresa, ou, sem usuário (job, rota pública), com UUID por evento e sem criar pessoa
 │   ├── storage/s3.ts       # client S3 preguiçoso, URL pública, 503 quando não configurado
 │   └── format/             # máscaras e unmask pt-BR
 ├── modules/<módulo>/       # um módulo por recurso de negócio
@@ -35,7 +35,7 @@ src/
 │   └── <módulo>.select.ts  # (opcional) selects Prisma compartilhados pelo módulo
 ├── scripts/                # linha de comando compilada com a app (roda também na imagem): runAuditRetention.ts
 ├── generated/prisma/       # client gerado (gitignored)
-├── types/                  # augment de tipos: fastify.d.ts (request.user), requestContext.d.ts (metadados da trilha de auditoria)
+├── types/                  # augment de tipos: fastify.d.ts (request.user), requestContext.d.ts (metadados da trilha de auditoria; quem age, para analytics)
 └── tests/                  # ver docs/testing-guide.md
 prisma/
 ├── schema.prisma · migrations/ · seed.ts

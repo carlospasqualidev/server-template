@@ -3,6 +3,8 @@ import {
   AUDIT_RETENTION_LOCK_MARGIN_MS,
   AUDIT_RETENTION_TIME_LIMIT_MS,
 } from "@/config/constants";
+import { ANALYTICS_EVENTS } from "@/lib/analytics/analyticsConvention";
+import { captureServerEvent } from "@/lib/analytics/analyticsIdentity";
 import { auditRetentionCutoff } from "@/lib/audit/auditRetention";
 import { prisma } from "@/lib/prisma";
 import { anonymizeAuditLogsService } from "@/modules/audit/services/anonymizeAuditLogs.service";
@@ -126,6 +128,9 @@ function interruptionOf(signal: AbortSignal | undefined, deadline: number): Audi
  * vencido um ou acionado o outro, para ali e devolve as contagens do que fez, com o motivo em `interrupted`. O
  * `timeout` da transação da trava é o tempo de trabalho mais uma folga (`AUDIT_RETENTION_LOCK_MARGIN_MS`): a execução
  * para com a trava na mão, em vez de seguir sem ela depois que o Prisma encerra a transação.
+ *
+ * Execução que não foi `skipped` emite `job_executed` (evento do sistema, `is_internal: true`, sem pessoa); a que
+ * falha não emite.
  */
 export async function runAuditRetentionService({
   now,
@@ -135,7 +140,7 @@ export async function runAuditRetentionService({
 }: RunAuditRetentionInput): Promise<AuditRetentionResult> {
   const deadline = performance.now() + timeLimitMs;
 
-  return prisma.$transaction(
+  const result = await prisma.$transaction(
     async (lockTx) => {
       const [lock] = await lockTx.$queryRaw<[{ acquired: boolean }]>`
         SELECT pg_try_advisory_xact_lock(hashtext(${AUDIT_RETENTION_LOCK_NAME})) AS acquired`;
@@ -189,4 +194,11 @@ export async function runAuditRetentionService({
     },
     { timeout: timeLimitMs + AUDIT_RETENTION_LOCK_MARGIN_MS },
   );
+
+  // Depois da transação, nunca dentro dela: o evento sai só da execução que confirmou (interrompida também conta).
+  if (!result.skipped) {
+    captureServerEvent(ANALYTICS_EVENTS.JOB_EXECUTED, { isInternal: true });
+  }
+
+  return result;
 }
