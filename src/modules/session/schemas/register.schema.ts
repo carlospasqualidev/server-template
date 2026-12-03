@@ -23,7 +23,7 @@ export const registerRouteSchema = {
   tags: ["Session"],
   summary: "Cria uma conta e inicia a sessão",
   description:
-    "Cria o usuário e abre a sessão como o login: cookie na web, token no corpo (sem cookie) com `X-Client-Type: mobile`. Com `SINGLE_TENANT` ligada (padrão), o usuário entra na Empresa Padrão, criada pela migration `add_default_company`, sem cargo (`permissions: []`; o administrador concede o acesso), e a falta dela (migrations não aplicadas, ou empresa excluída) responde 503 sem criar nada. Com `SINGLE_TENANT=false`, cria a empresa, o cargo `Administrador` dela (catálogo inteiro de permissões) e o usuário vinculado a esse cargo.",
+    "Cria o usuário e abre a sessão como o login: cookie na web, token no corpo (sem cookie) com `X-Client-Type: mobile`. Com `SINGLE_TENANT` ligada (padrão), o usuário entra na Empresa Padrão, criada pela migration `add_default_company`: se ela não tem administrador ativo, vira o `Administrador` dela (catálogo inteiro de permissões; o cargo é criado se faltar); senão, entra sem cargo (`permissions: []`; o administrador concede o acesso). A falta dela (migrations não aplicadas, ou empresa excluída) responde 503 sem criar nada. Com `SINGLE_TENANT=false`, cria a empresa, o cargo `Administrador` dela (catálogo inteiro de permissões) e o usuário vinculado a esse cargo.",
   headers: sessionClientHeadersSchema,
   body: registerBodySchema,
   response: {

@@ -34,7 +34,8 @@ export async function createCompany(overrides: CompanyOverrides = {}) {
 /**
  * Empresa Padrão com o id fixo (`DEFAULT_COMPANY`) e o cargo `Administrador`, como a migration mais o seed a deixam. A
  * migration roda no `globalSetup`, mas o `resetDatabase` apaga `companies` antes de cada teste: quem testa o register
- * single-tenant cria a empresa por aqui. Só o que a migration cria (sem cargo): `applyDefaultCompanyMigration`.
+ * single-tenant cria a empresa por aqui. Sem usuário: o próximo register single-tenant vira o administrador. Só o que
+ * a migration cria (sem cargo): `applyDefaultCompanyMigration`.
  */
 export async function createDefaultCompany(overrides: { deletedAt?: Date | null } = {}) {
   const company = await prisma.company.create({

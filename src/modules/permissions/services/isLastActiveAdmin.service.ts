@@ -20,15 +20,20 @@ export async function isLastActiveAdminService(
   client: Prisma.TransactionClient = prisma,
 ): Promise<boolean> {
   const activeAdmins = await client.user.findMany({
-    where: {
-      companyId,
-      isActive: true,
-      ...notDeleted,
-      userRoles: { some: { role: { companyId, name: ADMIN_ROLE.name, isSystem: true, ...notDeleted } } },
-    },
+    where: activeAdminsWhere(companyId),
     select: { id: true },
     take: 2,
   });
 
   return activeAdmins.length === 1 && activeAdmins.some((admin) => admin.id === userId);
+}
+
+/** Administrador ativo: usuário não bloqueado nem excluído, com o cargo de sistema `Administrador` não excluído. */
+export function activeAdminsWhere(companyId: string): Prisma.UserWhereInput {
+  return {
+    companyId,
+    isActive: true,
+    ...notDeleted,
+    userRoles: { some: { role: { companyId, name: ADMIN_ROLE.name, isSystem: true, ...notDeleted } } },
+  };
 }

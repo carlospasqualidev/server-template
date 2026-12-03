@@ -6,7 +6,7 @@ import { analytics } from "@/lib/analytics/analyticsClient";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_COMPANY } from "@/modules/session/session.defaultCompany";
 import { createTestApp } from "@/tests/helpers/app";
-import { createDefaultCompany, findAdminRole } from "@/tests/helpers/factories";
+import { createDefaultCompany, createUser, findAdminRole } from "@/tests/helpers/factories";
 
 /**
  * Casos do recorte ADA-1 (relatório `docs/testes-ADA-1.md`) que a suíte da entrega não tinha: o modo single-tenant
@@ -69,7 +69,9 @@ describe("ADA-1: sessão, single-tenant e analytics", () => {
 
   it("T8 - single-tenant: quem se cadastrou entra pelo login web e mobile e edita o perfil, sempre com o companyId da Empresa Padrão e permissions []", async () => {
     env.singleTenant = true;
+    // Com um administrador ativo: sem ele, o primeiro cadastro viraria o `Administrador` da empresa.
     await createDefaultCompany();
+    await createUser({ companyId: DEFAULT_COMPANY.id });
     const registered = await register("Lia", "lia@example.com");
     expect(registered.statusCode).toBe(201);
     const userId: string = registered.json().user.id;
