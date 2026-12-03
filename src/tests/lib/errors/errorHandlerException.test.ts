@@ -6,7 +6,7 @@ import { requireSession } from "@/hooks/requireSession";
 import { type Analytics, analytics } from "@/lib/analytics/analyticsClient";
 import { errorHandler, NotFoundError } from "@/lib/errors";
 import { createUser } from "@/tests/helpers/factories";
-import { sessionCookiesFor } from "@/tests/helpers/session";
+import { bearerHeadersFor, sessionCookiesFor } from "@/tests/helpers/session";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const GENERIC_BODY = { message: "Oops! Encontramos um problema e nossa equipe foi notificada." };
@@ -187,6 +187,27 @@ describe("errorHandler: exception do 500 no PostHog", () => {
     expect(serialized).not.toContain("maria");
     expect(serialized.toLowerCase()).not.toContain("cookie");
     expect(serialized.toLowerCase()).not.toContain("authorization");
+  });
+
+  it("E10 - e-mail da casa (caixa mista, Bearer do app): exception com `is_internal: true`, sem o e-mail em lugar nenhum", async () => {
+    const user = await createUser({ email: "Joel@AdaSoftwareHouse.com" });
+    thrown = new Error("falha com Joel@AdaSoftwareHouse.com");
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/probe/errors/protected",
+      headers: bearerHeadersFor(user.id),
+    });
+
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toEqual(GENERIC_BODY);
+    expect(captureSpy).toHaveBeenCalledTimes(1);
+    const [input] = captureSpy.mock.calls[0] ?? [];
+    expect(input?.distinctId).toBe(user.id);
+    expect(input?.properties).toMatchObject({ company_id: user.companyId, is_internal: true, http_method: "GET" });
+    const serialized = serializedException(captureSpy).toLowerCase();
+    expect(serialized).not.toContain("adasoftwarehouse");
+    expect(serialized).not.toContain("joel");
   });
 
   it("erro do Prisma com mensagem longa: sai só com o nome e o código, sem a mensagem em lugar nenhum", async () => {
