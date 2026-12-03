@@ -28,8 +28,8 @@ As regras para quem desenvolve (humano ou agente) estão em [`CLAUDE.md`](CLAUDE
 pnpm install                # instala e gera o client do Prisma (postinstall)
 cp .env.example .env       # ajuste JWT_SECRET e DATABASE_URL se necessário
 pnpm run db:up              # Postgres em docker (cria server_template)
-pnpm run db:deploy          # aplica as migrations
-pnpm run db:seed            # catálogo de permissões + admin@admin.com / 123123123 (Administrador)
+pnpm run db:deploy          # aplica as migrations (cria a Empresa Padrão)
+pnpm run db:seed            # só em dev: catálogo de permissões + admin@admin.com / 123123123 (Administrador)
 pnpm run dev                # http://localhost:8080
 ```
 
@@ -56,7 +56,7 @@ Se a porta 5432 já estiver ocupada na sua máquina: `POSTGRES_PORT=5433 pnpm ru
 | `pnpm run db:up` / `db:down`        | Sobe / derruba o Postgres do compose                |
 | `pnpm run db:migrate -- --name x`   | Cria e aplica uma migration (dev)                   |
 | `pnpm run db:deploy`                | Aplica migrations pendentes (CI / produção)         |
-| `pnpm run db:seed`                  | Sincroniza as permissões e popula os dados iniciais |
+| `pnpm run db:seed`                  | Sincroniza as permissões e popula os dados de dev   |
 | `pnpm run db:generate`              | Gera o client do Prisma em `src/generated`          |
 | `pnpm run db:studio`                | Prisma Studio                                       |
 | `pnpm run openapi:export`           | Grava o contrato em `docs/openapi.json`             |
@@ -80,13 +80,13 @@ Validadas com Zod em `src/config/env.ts` na subida. Obrigatória ausente derruba
 | `CORS_ORIGINS` (lista separada por vírgula; `*` é recusado)                        | não         | `http://localhost:5173,http://localhost:4173` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET`, `AWS_BUCKET_REGION` | não         | sem as quatro, upload responde 503            |
 | `AUDIT_RETENTION_ENABLED` (`true` / `false`: retenção diária da auditoria)         | não         | `true` (sempre desligada em teste)            |
-| `SINGLE_TENANT` (`true` / `false`: register entra na Empresa Padrão do seed)       | não         | `true` (desligada em teste)                   |
+| `SINGLE_TENANT` (`true` / `false`: register entra na Empresa Padrão)               | não         | `true` (desligada em teste)                   |
 | `POSTHOG_API_KEY` (chave de projeto do PostHog, `phc_...`)                         | não         | sem chave, o analytics fica desligado         |
 | `POSTHOG_HOST` (URL da região, ex.: `https://eu.i.posthog.com`)                    | não         | sem host, o analytics fica desligado          |
 
 Em produção o cookie de sessão é enviado com `Secure`; use HTTPS.
 
-**Empresa única (`SINGLE_TENANT`).** Ligada (padrão), quem se cadastra entra na "Empresa Padrão" do seed **sem cargo** (`permissions: []`): o admin do seed (`admin@admin.com`) concede o acesso pelos cargos. Rode `pnpm run db:seed` antes do primeiro cadastro; sem a Empresa Padrão (ou com ela excluída), o register responde 503. Com `SINGLE_TENANT=false`, cada cadastro cria a própria empresa e vira o `Administrador` dela. **Projeto que já tem dados:** ligar a flag só muda os cadastros novos, que passam a cair todos na Empresa Padrão; as empresas e os usuários existentes ficam onde estão (nada é migrado, juntado nem apagado). Num projeto que já roda multi-tenant, defina `SINGLE_TENANT=false` antes de atualizar.
+**Empresa única (`SINGLE_TENANT`).** Ligada (padrão), quem se cadastra entra na "Empresa Padrão" **sem cargo** (`permissions: []`): quem administra a empresa concede o acesso pelos cargos (em desenvolvimento, o admin do seed, `admin@admin.com`). A Empresa Padrão é criada pela migration `add_default_company` (só a empresa, sem usuário nem cargo; idempotente). A linha nasce em todo ambiente, com a flag ligada ou não: num projeto multi-tenant (`SINGLE_TENANT=false`) fica uma empresa vazia, sem efeito. Basta o `pnpm run db:deploy` de sempre, também em produção; sem ela (migrations não aplicadas, ou empresa excluída), o register responde 503. **Não rode o seed em produção**: ele cria `admin@admin.com` com a senha `123123123`. Com `SINGLE_TENANT=false`, cada cadastro cria a própria empresa e vira o `Administrador` dela. **Projeto que já tem dados:** ligar a flag só muda os cadastros novos, que passam a cair todos na Empresa Padrão; as empresas e os usuários existentes ficam onde estão (nada é migrado, juntado nem apagado). Num projeto que já roda multi-tenant, defina `SINGLE_TENANT=false` antes de atualizar.
 
 ## Analytics (PostHog)
 
@@ -279,6 +279,7 @@ Só Postgres local: host fora de `localhost`, `127.0.0.1` e `::1` faz a suíte r
     docker run --rm -e DATABASE_URL="postgresql://..." server-template-migrate
     ```
   - ou o runner do CI, no checkout do repositório: `pnpm install --frozen-lockfile` e `pnpm exec prisma migrate deploy`, com `DATABASE_URL` no ambiente.
+- A Empresa Padrão do register single-tenant (`SINGLE_TENANT`, ligada por padrão) vem dessas migrations (`add_default_company`); não há passo de seed em produção. **Não rode `pnpm run db:seed` em produção**: o seed é de desenvolvimento e cria `admin@admin.com` com senha conhecida.
 - A subida depende das migrations: antes do `listen` o servidor sincroniza o catálogo de permissões (na própria imagem de runtime, sem passo à parte) e, se falhar, encerra com erro. O usuário do banco precisa poder criar a extensão `pg_trgm` (ver **Trilha de auditoria**).
 - O runtime instala com `--omit=dev --omit=optional` (o motivo está no `Dockerfile`). Dependência nova que traga o binário nativo como opcional (o `sharp`, por exemplo) fica sem ele nessa imagem: suba o container e confira antes do deploy.
 - Health checks para o orquestrador: `/health` (liveness) e `/health/ready` (readiness).

@@ -5,6 +5,7 @@ import { env } from "@/config/env";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_COMPANY } from "@/modules/session/session.defaultCompany";
 import { createTestApp } from "@/tests/helpers/app";
+import { applyDefaultCompanyMigration } from "@/tests/helpers/defaultCompanyMigration";
 import { createDefaultCompany, createUser, findAuditLogs } from "@/tests/helpers/factories";
 
 const REGISTER_URL = "/api/client/session/register";
@@ -68,6 +69,17 @@ describe("POST /api/client/session/register (SINGLE_TENANT ligada)", () => {
     expect(await prisma.role.count()).toBe(rolesBefore);
   });
 
+  it("com só o que a migration cria (empresa sem cargo nem usuário, sem seed), responde 201", async () => {
+    await applyDefaultCompanyMigration();
+
+    const response = await register("Rui", "rui@example.com");
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().user).toMatchObject({ companyId: DEFAULT_COMPANY.id, permissions: [] });
+    expect(await prisma.company.count()).toBe(1);
+    expect(await prisma.role.count()).toBe(0);
+  });
+
   it("o segundo cadastro cai na mesma empresa", async () => {
     await createDefaultCompany();
 
@@ -112,7 +124,7 @@ describe("POST /api/client/session/register (SINGLE_TENANT ligada)", () => {
     expect(response.json()).toEqual({ message: "E-mail já cadastrado." });
   });
 
-  it("sem a Empresa Padrão (seed não rodou) responde 503 sem criar usuário nem empresa", async () => {
+  it("sem a Empresa Padrão (migration não aplicada ou linha apagada) responde 503 sem criar usuário nem empresa", async () => {
     const response = await register("Olga", "olga@example.com");
 
     expect(response.statusCode).toBe(503);

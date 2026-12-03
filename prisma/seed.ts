@@ -7,9 +7,10 @@ import { syncPermissionCatalogService } from "@/modules/permissions/services/syn
 import { DEFAULT_COMPANY } from "@/modules/session/session.defaultCompany";
 
 /**
- * Dados mínimos para desenvolvimento: o catálogo de permissões, a Empresa Padrão com o cargo `Administrador`, um
- * admin ativo com esse cargo e um usuário bloqueado sem cargo. Idempotente. Senha de todos: `123123123`. Com
- * `SINGLE_TENANT` ligada, o register põe os cadastros novos nesta empresa (sem cargo: o admin concede o acesso).
+ * Dados mínimos para desenvolvimento (nunca em produção: cria `admin@admin.com` com senha conhecida): o catálogo de
+ * permissões, o cargo `Administrador` da Empresa Padrão, um admin ativo com esse cargo e um usuário bloqueado sem cargo.
+ * Idempotente. Senha de todos: `123123123`. A Empresa Padrão vem da migration `add_default_company`; o seed reaproveita
+ * a linha pelo id fixo (o `upsert` só a cria num banco em que ela foi apagada) e não muda o que estiver gravado nela.
  */
 async function main() {
   const { created, updated, removed } = await syncPermissionCatalogService();

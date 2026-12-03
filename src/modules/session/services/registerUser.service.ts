@@ -20,8 +20,9 @@ interface RegisterMembership {
 }
 
 /**
- * Single-tenant: a Empresa Padrão do seed, sem cargo (o administrador dela concede o acesso). Excluída ou ausente
- * (seed não rodou), responde 503 sem criar nada: cair numa empresa nova recriaria o multi-tenant em silêncio.
+ * Single-tenant: a Empresa Padrão (criada pela migration `add_default_company`), sem cargo (o administrador dela
+ * concede o acesso). Excluída ou ausente (migration não aplicada, linha apagada), responde 503 sem criar nada: cair
+ * numa empresa nova recriaria o multi-tenant em silêncio.
  */
 async function joinDefaultCompany(tx: Prisma.TransactionClient): Promise<RegisterMembership> {
   const company = await tx.company.findFirst({
