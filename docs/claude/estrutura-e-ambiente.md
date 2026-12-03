@@ -24,6 +24,7 @@ src/
 │   ├── auth/               # password (bcrypt), session (JWT, cookie ou Bearer, openSession), authenticatedUser
 │   ├── audit/              # contexto da requisição para a trilha (auditContext), cura do antes/depois (auditSnapshot), corte da retenção (auditRetention)
 │   ├── jobs/               # agendamento diário em UTC no processo, preso ao encerramento do app (dailySchedule); quem agenda é o server.ts
+│   ├── analytics/          # vocabulário de analytics igual nos três templates (analyticsConvention): eventos, plataformas, chaves proibidas, tipos do payload; sem SDK
 │   ├── storage/s3.ts       # client S3 preguiçoso, URL pública, 503 quando não configurado
 │   └── format/             # máscaras e unmask pt-BR
 ├── modules/<módulo>/       # um módulo por recurso de negócio
