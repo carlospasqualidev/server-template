@@ -62,7 +62,8 @@ export function toUserWithRoles<TRow extends object, TRole>({
 }
 
 /**
- * Colunas devolvidas na sessão (login, register, /me). `userSummarySchema` soma a elas as `permissions` efetivas e o
+ * Colunas devolvidas na sessão (login, register, `GET /me` e `PATCH /me`). `userSummarySchema` soma a elas o `companyId`
+ * (selecionado à parte pelos services, que também o usam para resolver o resto), as `permissions` efetivas e o
  * `idleTimeoutMinutes` já resolvido.
  */
 export const userSummarySelect = {

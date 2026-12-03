@@ -12,8 +12,16 @@ const userIdentitySchema = z.object({
   image: z.string().nullable().describe("URL da foto, ou null."),
 });
 
-/** Forma mínima do usuário, usada na sessão (login, register, /me). Espelha o `IUser` do frontend. */
+/**
+ * Forma mínima do usuário, usada na sessão (login, register, `GET /me` e `PATCH /me`). Espelha o `IUser` do frontend,
+ * que só ganha o `companyId` com o ADA-1.13 front: até lá o espelho fica um campo atrás.
+ */
 export const userSummarySchema = userIdentitySchema.extend({
+  companyId: z
+    .string()
+    .describe(
+      "Identificador da empresa do usuário. Sempre presente na sessão; os clientes o usam como propriedade `company_id` dos eventos de analytics.",
+    ),
   permissions: z
     .array(z.string())
     .describe(

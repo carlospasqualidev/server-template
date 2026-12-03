@@ -228,6 +228,10 @@
                             "null"
                           ]
                         },
+                        "companyId": {
+                          "type": "string",
+                          "description": "Identificador da empresa do usuário. Sempre presente na sessão; os clientes o usam como propriedade `company_id` dos eventos de analytics."
+                        },
                         "permissions": {
                           "type": "array",
                           "items": {
@@ -252,6 +256,7 @@
                         "name",
                         "email",
                         "image",
+                        "companyId",
                         "permissions",
                         "idleTimeoutMinutes"
                       ],
@@ -538,6 +543,10 @@
                             "null"
                           ]
                         },
+                        "companyId": {
+                          "type": "string",
+                          "description": "Identificador da empresa do usuário. Sempre presente na sessão; os clientes o usam como propriedade `company_id` dos eventos de analytics."
+                        },
                         "permissions": {
                           "type": "array",
                           "items": {
@@ -562,6 +571,7 @@
                         "name",
                         "email",
                         "image",
+                        "companyId",
                         "permissions",
                         "idleTimeoutMinutes"
                       ],
@@ -1571,6 +1581,10 @@
                             "null"
                           ]
                         },
+                        "companyId": {
+                          "type": "string",
+                          "description": "Identificador da empresa do usuário. Sempre presente na sessão; os clientes o usam como propriedade `company_id` dos eventos de analytics."
+                        },
                         "permissions": {
                           "type": "array",
                           "items": {
@@ -1595,6 +1609,7 @@
                         "name",
                         "email",
                         "image",
+                        "companyId",
                         "permissions",
                         "idleTimeoutMinutes"
                       ],
@@ -1801,6 +1816,10 @@
                             "null"
                           ]
                         },
+                        "companyId": {
+                          "type": "string",
+                          "description": "Identificador da empresa do usuário. Sempre presente na sessão; os clientes o usam como propriedade `company_id` dos eventos de analytics."
+                        },
                         "permissions": {
                           "type": "array",
                           "items": {
@@ -1825,6 +1844,7 @@
                         "name",
                         "email",
                         "image",
+                        "companyId",
                         "permissions",
                         "idleTimeoutMinutes"
                       ],

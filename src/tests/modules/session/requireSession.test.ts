@@ -64,6 +64,7 @@ describe("rotas protegidas (hook requireSession)", () => {
     expect(response.json()).toEqual({
       user: {
         id: user.id,
+        companyId: user.companyId,
         name: "Ativo",
         email: "ativo@example.com",
         image: null,
@@ -155,6 +156,7 @@ describe("rotas protegidas com Authorization: Bearer (app nativo)", () => {
     expect(response.json()).toEqual({
       user: {
         id: user.id,
+        companyId: user.companyId,
         name: "Nativo",
         email: "nativo@example.com",
         image: null,

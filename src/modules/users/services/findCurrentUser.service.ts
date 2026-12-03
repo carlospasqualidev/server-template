@@ -15,6 +15,7 @@ export async function findCurrentUserService(userId: string) {
 
   return {
     ...summary,
+    companyId,
     idleTimeoutMinutes: await resolveIdleTimeoutMinutesService({ companyId, userIdleTimeoutMinutes }),
   };
 }

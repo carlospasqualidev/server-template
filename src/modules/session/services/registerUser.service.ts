@@ -77,6 +77,7 @@ export async function registerUserService({ name, email, password }: RegisterBod
 
   return {
     ...summary,
+    companyId,
     permissions: toPermissionNames(userRoles),
     idleTimeoutMinutes: await resolveIdleTimeoutMinutesService({ companyId, userIdleTimeoutMinutes }),
   };

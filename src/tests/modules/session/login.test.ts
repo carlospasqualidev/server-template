@@ -36,6 +36,7 @@ describe("POST /api/client/session/login", () => {
       success: true,
       user: {
         id: user.id,
+        companyId: user.companyId,
         name: "Maria",
         email: "maria@example.com",
         image: null,
@@ -65,6 +66,7 @@ describe("POST /api/client/session/login", () => {
       success: true,
       user: {
         id: user.id,
+        companyId: user.companyId,
         name: "App",
         email: "app@example.com",
         image: null,

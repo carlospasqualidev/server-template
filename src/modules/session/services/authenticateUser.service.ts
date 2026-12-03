@@ -66,5 +66,13 @@ export async function authenticateUserService({ email, password }: { email: stri
     resolveIdleTimeoutMinutesService({ companyId: user.companyId, userIdleTimeoutMinutes: user.idleTimeoutMinutes }),
   ]);
 
-  return { id: user.id, name: user.name, email: user.email, image: user.image, permissions, idleTimeoutMinutes };
+  return {
+    id: user.id,
+    companyId: user.companyId,
+    name: user.name,
+    email: user.email,
+    image: user.image,
+    permissions,
+    idleTimeoutMinutes,
+  };
 }

@@ -39,6 +39,7 @@ describe("PATCH /api/client/users/me", () => {
       message: "Perfil atualizado.",
       user: {
         id: user.id,
+        companyId: user.companyId,
         name: "Depois",
         email: "eu@example.com",
         image: "https://cdn.example.com/eu.png",

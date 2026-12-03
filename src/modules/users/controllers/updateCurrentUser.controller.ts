@@ -13,5 +13,5 @@ export async function updateCurrentUserController(
 
   const user = await updateCurrentUserService({ companyId, userId: id, data: request.body });
 
-  return reply.status(200).send({ message: "Perfil atualizado.", user: { ...user, permissions } });
+  return reply.status(200).send({ message: "Perfil atualizado.", user: { ...user, companyId, permissions } });
 }

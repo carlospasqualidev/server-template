@@ -34,6 +34,7 @@ describe("POST /api/client/session/register", () => {
       success: true,
       user: {
         id: expect.any(String),
+        companyId: expect.any(String),
         name: "Carla",
         email: "carla@example.com",
         image: null,
@@ -45,6 +46,7 @@ describe("POST /api/client/session/register", () => {
     expect(response.json()).not.toHaveProperty("token");
 
     const created = await prisma.user.findUnique({ where: { email: "carla@example.com" }, include: { company: true } });
+    expect(response.json().user.companyId).toBe(created?.company.id);
     expect(created?.company.name).toBe("Empresa de Carla");
     expect(created?.password).not.toBe("senha-forte-1");
   });
@@ -71,6 +73,7 @@ describe("POST /api/client/session/register", () => {
 
     const user = await prisma.user.findUniqueOrThrow({ where: { email: "nina@example.com" } });
     expect(user.lastLoginAt).toEqual(registeredAt);
+    expect(response.json().user.companyId).toBe(user.companyId);
 
     const me = await app.inject({
       method: "GET",
