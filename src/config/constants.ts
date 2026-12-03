@@ -65,5 +65,12 @@ export const AUDIT_RETENTION_LOCK_MARGIN_MS = 5 * 60 * 1000;
  */
 export const AUDIT_RETENTION_SHUTDOWN_WAIT_MS = 5_000;
 
+/**
+ * Espera máxima, no encerramento do servidor, para o cliente do PostHog enviar a fila de eventos (milissegundos). Somada
+ * à espera da retenção (`AUDIT_RETENTION_SHUTDOWN_WAIT_MS`), fica abaixo dos 10 s do `docker stop`: o que não sair a
+ * tempo se perde, sem segurar o encerramento.
+ */
+export const ANALYTICS_SHUTDOWN_TIMEOUT_MS = 3_000;
+
 /** Limite de tentativas de login por IP. */
 export const LOGIN_RATE_LIMIT = { max: 10, timeWindow: "1 minute" } as const;

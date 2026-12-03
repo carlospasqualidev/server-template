@@ -45,4 +45,46 @@ describe("loadEnv", () => {
       expect(() => loadEnv({ ...BASE_ENV, AUDIT_RETENTION_ENABLED: "sim" })).toThrow("AUDIT_RETENTION_ENABLED");
     });
   });
+
+  describe("POSTHOG_API_KEY e POSTHOG_HOST", () => {
+    const POSTHOG_ENV = { POSTHOG_API_KEY: "phc_test_key", POSTHOG_HOST: "https://eu.i.posthog.com" };
+
+    it("com chave e host, `posthog` leva os dois", () => {
+      expect(loadEnv({ ...BASE_ENV, ...POSTHOG_ENV }).posthog).toEqual({
+        apiKey: "phc_test_key",
+        host: "https://eu.i.posthog.com",
+      });
+    });
+
+    it("opcionais: sem as duas, `posthog` é `null`", () => {
+      const env = loadEnv(BASE_ENV);
+
+      expect(env.posthog).toBeNull();
+      expect(env.POSTHOG_API_KEY).toBeUndefined();
+      expect(env.POSTHOG_HOST).toBeUndefined();
+    });
+
+    it("vazia vira `undefined` e `posthog` é `null`", () => {
+      const env = loadEnv({ ...BASE_ENV, POSTHOG_API_KEY: "", POSTHOG_HOST: "" });
+
+      expect(env.POSTHOG_API_KEY).toBeUndefined();
+      expect(env.POSTHOG_HOST).toBeUndefined();
+      expect(env.posthog).toBeNull();
+    });
+
+    it("chave sem host: `posthog` é `null`, sem derrubar a subida", () => {
+      const env = loadEnv({ ...BASE_ENV, POSTHOG_API_KEY: "phc_test_key" });
+
+      expect(env.posthog).toBeNull();
+      expect(env.POSTHOG_API_KEY).toBe("phc_test_key");
+    });
+
+    it("host sem chave: `posthog` é `null`", () => {
+      expect(loadEnv({ ...BASE_ENV, POSTHOG_HOST: "https://eu.i.posthog.com" }).posthog).toBeNull();
+    });
+
+    it("recusa host que não seja URL", () => {
+      expect(() => loadEnv({ ...BASE_ENV, ...POSTHOG_ENV, POSTHOG_HOST: "eu.i.posthog" })).toThrow("POSTHOG_HOST");
+    });
+  });
 });

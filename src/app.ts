@@ -12,10 +12,11 @@ import Fastify, { type FastifyError, type FastifyReply, type FastifyRequest } fr
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import helmetMiddleware from "helmet";
 
-import { MAX_UPLOAD_FILE_SIZE_IN_BYTES } from "@/config/constants";
+import { ANALYTICS_SHUTDOWN_TIMEOUT_MS, MAX_UPLOAD_FILE_SIZE_IN_BYTES } from "@/config/constants";
 import { corsHeadersFor, corsOptions } from "@/config/cors";
 import { buildLoggerOptions } from "@/config/logger";
 import { swaggerOptions, swaggerUiOptions } from "@/config/swagger";
+import { analytics } from "@/lib/analytics/analyticsClient";
 import { buildAuditRequestMetadata } from "@/lib/audit/auditContext";
 import { errorHandler, notFoundHandler } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -80,7 +81,12 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(healthRoutes, { prefix: "/health" });
   app.register(apiRoutes, { prefix: "/api", loginRateLimitMax: options.loginRateLimitMax });
 
+  analytics.start(app.log);
+
+  // O `shutdown` do analytics não rejeita e tem teto próprio: a fila de eventos sai (ou é abandonada no prazo) e o
+  // banco desconecta de qualquer jeito.
   app.addHook("onClose", async () => {
+    await analytics.shutdown(ANALYTICS_SHUTDOWN_TIMEOUT_MS);
     await prisma.$disconnect();
   });
 

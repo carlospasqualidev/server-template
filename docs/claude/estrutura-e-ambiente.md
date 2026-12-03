@@ -24,7 +24,7 @@ src/
 │   ├── auth/               # password (bcrypt), session (JWT, cookie ou Bearer, openSession), authenticatedUser
 │   ├── audit/              # contexto da requisição para a trilha (auditContext), cura do antes/depois (auditSnapshot), corte da retenção (auditRetention)
 │   ├── jobs/               # agendamento diário em UTC no processo, preso ao encerramento do app (dailySchedule); quem agenda é o server.ts
-│   ├── analytics/          # vocabulário de analytics igual nos três templates (analyticsConvention): eventos, plataformas, chaves proibidas, tipos do payload; sem SDK
+│   ├── analytics/          # vocabulário de analytics igual nos três templates (analyticsConvention): eventos, plataformas, chaves proibidas, tipos do payload; cliente único do PostHog (analyticsClient, `posthog-node`): inerte fora de produção ou sem POSTHOG_API_KEY e POSTHOG_HOST, globais por `register()`, drenado no `onClose` do app
 │   ├── storage/s3.ts       # client S3 preguiçoso, URL pública, 503 quando não configurado
 │   └── format/             # máscaras e unmask pt-BR
 ├── modules/<módulo>/       # um módulo por recurso de negócio
@@ -77,4 +77,4 @@ Módulos atuais: `health` (liveness/readiness), `session` (login, register, logo
 
 - Postgres via `docker compose` (porta `POSTGRES_PORT`, padrão 5432). Se a 5432 já estiver em uso, `POSTGRES_PORT=5433 pnpm run db:up` e ajuste `DATABASE_URL` no `.env`; a suíte usa `TEST_DATABASE_URL`, se houver, senão o `DATABASE_URL` do `.env` (se for local), senão o Postgres padrão (`src/tests/testDatabase.ts`).
 - bcrypt é módulo nativo: em Docker use imagem `node:22-slim` (glibc), já configurado no `Dockerfile`.
-- A imagem de runtime instala com `pnpm install --prod --no-optional --ignore-scripts` (sem devDependencies, como o CLI do Prisma e o TypeScript, nem optionalDependencies); as migrations rodam pela imagem do estágio `migrate`. Dependência nova com binário nativo opcional (ex.: `sharp`) perde o binário nessa imagem: suba o container para conferir.
+- A imagem de runtime instala com `pnpm install --prod --no-optional --ignore-scripts` (sem devDependencies, como o CLI do Prisma e o TypeScript, nem optionalDependencies); as migrations rodam pela imagem do estágio `migrate`. Dependência nova com binário nativo opcional (ex.: `sharp`) perde o binário nessa imagem: suba o container para conferir. O `posthog-node` é JavaScript puro (dependências `@posthog/core` e `@posthog/types`, sem `optionalDependencies`; os peers `@opentelemetry/api`, `@react-email/render` e `rxjs` são opcionais e não usados) e pede Node `^20.20.0 || >=22.22.0`. O `engines` do projeto é `>=22.22.1`, o mínimo que cobre as dependências (o `lint-staged` exige 22.22.1).

@@ -51,6 +51,8 @@ const envSchema = z
     AWS_S3_BUCKET: optionalString,
     AWS_BUCKET_REGION: optionalString,
     AUDIT_RETENTION_ENABLED: optionalBoolean,
+    POSTHOG_API_KEY: optionalString,
+    POSTHOG_HOST: optionalUrl,
   })
   .transform((values) => {
     const storage =
@@ -61,6 +63,10 @@ const envSchema = z
             bucket: values.AWS_S3_BUCKET,
             region: values.AWS_BUCKET_REGION,
           }
+        : null;
+    const posthog =
+      values.POSTHOG_API_KEY && values.POSTHOG_HOST
+        ? { apiKey: values.POSTHOG_API_KEY, host: values.POSTHOG_HOST }
         : null;
     const isTest = values.NODE_ENV === "test";
 
@@ -73,6 +79,11 @@ const envSchema = z
       corsOrigins: splitOrigins(values.CORS_ORIGINS),
       /** Credenciais do S3, ou `null` quando o upload não está configurado neste ambiente. */
       storage,
+      /**
+       * Chave e host do PostHog, ou `null` quando falta um dos dois (sem host não há para onde enviar). O cliente
+       * (`@/lib/analytics/analyticsClient`) só liga em produção.
+       */
+      posthog,
       /**
        * O `server.ts` agenda a retenção diária da trilha de auditoria: ligada por padrão, sempre desligada em teste
        * (a suíte roda a retenção pelo service, com o relógio que escolhe).

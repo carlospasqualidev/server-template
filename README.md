@@ -17,7 +17,7 @@ As regras para quem desenvolve (humano ou agente) estão em [`CLAUDE.md`](CLAUDE
 
 ## Requisitos
 
-- Node >= 22.12 (`.nvmrc`)
+- Node >= 22.22.1 (`.nvmrc`)
 - pnpm (versão fixada em `packageManager`; se o comando `pnpm` não existir, rode `corepack enable`)
 - Docker (para o Postgres do `docker-compose.yml`) ou um PostgreSQL acessível
 - Bucket S3 só se for usar upload; sem as variáveis `AWS_*` a rota responde 503

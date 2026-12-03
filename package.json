@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.22.1"
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx --watch src/server.ts",
@@ -63,6 +63,7 @@
     "helmet": "8.1.0",
     "jsonwebtoken": "9.0.3",
     "pg": "8.23.0",
+    "posthog-node": "6.3.0",
     "zod": "4.6.5"
   },
   "devDependencies": {
