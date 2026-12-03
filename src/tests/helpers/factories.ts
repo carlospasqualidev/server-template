@@ -3,6 +3,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { prisma } from "@/lib/prisma";
 import { ADMIN_ROLE, type PermissionName } from "@/modules/permissions/permission.catalog";
 import { createAdminRoleService } from "@/modules/permissions/services/createAdminRole.service";
+import { DEFAULT_COMPANY } from "@/modules/session/session.defaultCompany";
 import { type SystemConfigKey } from "@/modules/systemConfigs/systemConfig.catalog";
 
 export const DEFAULT_PASSWORD = "123123123";
@@ -23,6 +24,20 @@ interface CompanyOverrides {
 export async function createCompany(overrides: CompanyOverrides = {}) {
   const company = await prisma.company.create({
     data: { name: overrides.name ?? `Empresa ${nextSequence()}` },
+  });
+
+  await createAdminRoleService({ companyId: company.id });
+
+  return company;
+}
+
+/**
+ * Empresa Padrão com o id fixo do seed e o cargo `Administrador`, como o seed a deixa. O banco de teste começa vazio
+ * a cada teste: quem testa o register single-tenant cria a empresa por aqui.
+ */
+export async function createDefaultCompany(overrides: { deletedAt?: Date | null } = {}) {
+  const company = await prisma.company.create({
+    data: { id: DEFAULT_COMPANY.id, name: DEFAULT_COMPANY.name, deletedAt: overrides.deletedAt ?? null },
   });
 
   await createAdminRoleService({ companyId: company.id });

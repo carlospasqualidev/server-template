@@ -1,5 +1,7 @@
+import { env } from "@/config/env";
+import { type Prisma } from "@/generated/prisma/client";
 import { hashPassword } from "@/lib/auth/password";
-import { ConflictError } from "@/lib/errors";
+import { ConflictError, ServiceUnavailableError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { AUDIT_DESCRIPTIONS } from "@/modules/audit/audit.descriptions";
 import { recordAuditService } from "@/modules/audit/services/recordAudit.service";
@@ -8,11 +10,50 @@ import { createAdminRoleService } from "@/modules/permissions/services/createAdm
 import { PERMISSION_CATALOG_LOCK_NAME } from "@/modules/permissions/services/syncPermissionCatalog.service";
 import { type RegisterBody } from "@/modules/session/schemas/register.schema";
 import { recordLastLoginService } from "@/modules/session/services/recordLastLogin.service";
+import { DEFAULT_COMPANY } from "@/modules/session/session.defaultCompany";
 import { resolveIdleTimeoutMinutesService } from "@/modules/systemConfigs/services/resolveIdleTimeoutMinutes.service";
 
+/** Empresa do usuário novo e o cargo a vincular (`null`: entra sem cargo). */
+interface RegisterMembership {
+  companyId: string;
+  roleId: string | null;
+}
+
 /**
- * Cria a empresa, o cargo `Administrador` dela e o usuário vinculado ao cargo, numa transação, com o último acesso
- * gravado e o registro da criação do usuário na trilha de auditoria.
+ * Single-tenant: a Empresa Padrão do seed, sem cargo (o administrador dela concede o acesso). Excluída ou ausente
+ * (seed não rodou), responde 503 sem criar nada: cair numa empresa nova recriaria o multi-tenant em silêncio.
+ */
+async function joinDefaultCompany(tx: Prisma.TransactionClient): Promise<RegisterMembership> {
+  const company = await tx.company.findFirst({
+    where: { id: DEFAULT_COMPANY.id, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!company) {
+    throw new ServiceUnavailableError("Cadastro indisponível no momento. Fale com o administrador do sistema.");
+  }
+
+  return { companyId: company.id, roleId: null };
+}
+
+/** Multi-tenant: empresa própria, com o cargo `Administrador` dela. */
+async function createOwnCompany(tx: Prisma.TransactionClient, name: string): Promise<RegisterMembership> {
+  // Trava compartilhada do catálogo: uma sincronização em andamento termina antes de o `Administrador` ler as
+  // permissões. Sem ela, o cargo nasceria sem a permissão que a sincronização acabou de criar (ela só a concede
+  // aos cargos que já enxerga) ou falharia por FK ao vincular a que ela está apagando. Registers não se esperam.
+  // `$executeRaw` porque a função devolve `void`.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${PERMISSION_CATALOG_LOCK_NAME}))`;
+
+  const company = await tx.company.create({ data: { name: `Empresa de ${name}` }, select: { id: true } });
+  const adminRole = await createAdminRoleService({ companyId: company.id }, tx);
+
+  return { companyId: company.id, roleId: adminRole.id };
+}
+
+/**
+ * Cria o usuário numa transação, com o último acesso gravado e o registro da criação na trilha de auditoria. Com
+ * `env.singleTenant`, ele entra na Empresa Padrão sem cargo; sem ela, ganha empresa própria e o cargo
+ * `Administrador` dela.
  */
 export async function registerUserService({ name, email, password }: RegisterBody) {
   const emailInUse = await prisma.user.findUnique({ where: { email }, select: { id: true } });
@@ -24,22 +65,15 @@ export async function registerUserService({ name, email, password }: RegisterBod
   const passwordHash = await hashPassword(password);
 
   const user = await prisma.$transaction(async (tx) => {
-    // Trava compartilhada do catálogo: uma sincronização em andamento termina antes de o `Administrador` ler as
-    // permissões. Sem ela, o cargo nasceria sem a permissão que a sincronização acabou de criar (ela só a concede
-    // aos cargos que já enxerga) ou falharia por FK ao vincular a que ela está apagando. Registers não se esperam.
-    // `$executeRaw` porque a função devolve `void`.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${PERMISSION_CATALOG_LOCK_NAME}))`;
-
-    const company = await tx.company.create({ data: { name: `Empresa de ${name}` }, select: { id: true } });
-    const adminRole = await createAdminRoleService({ companyId: company.id }, tx);
+    const { companyId, roleId } = env.singleTenant ? await joinDefaultCompany(tx) : await createOwnCompany(tx, name);
 
     const created = await tx.user.create({
       data: {
-        companyId: company.id,
+        companyId,
         name,
         email,
         password: passwordHash,
-        userRoles: { create: { roleId: adminRole.id } },
+        ...(roleId && { userRoles: { create: { roleId } } }),
       },
       select: {
         id: true,
@@ -48,17 +82,17 @@ export async function registerUserService({ name, email, password }: RegisterBod
         image: true,
         companyId: true,
         idleTimeoutMinutes: true,
-        userRoles: effectivePermissionsSelect({ companyId: company.id }),
+        userRoles: effectivePermissionsSelect({ companyId }),
       },
     });
 
     // O register abre a sessão: conta como o primeiro acesso, pelo mesmo caminho do login (sem tocar o `updatedAt`).
-    await recordLastLoginService({ companyId: company.id, userId: created.id }, tx);
+    await recordLastLoginService({ companyId, userId: created.id }, tx);
 
     // Autor = o próprio usuário: a rota é pública, a sessão só nasce com a resposta.
     await recordAuditService(
       {
-        companyId: company.id,
+        companyId,
         module: "USERS",
         entity: "User",
         entityId: created.id,

@@ -4,10 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { ADMIN_ROLE } from "@/modules/permissions/permission.catalog";
 import { createAdminRoleService } from "@/modules/permissions/services/createAdminRole.service";
 import { syncPermissionCatalogService } from "@/modules/permissions/services/syncPermissionCatalog.service";
+import { DEFAULT_COMPANY } from "@/modules/session/session.defaultCompany";
 
 /**
- * Dados mínimos para desenvolvimento: o catálogo de permissões, uma empresa com o cargo `Administrador`, um admin
- * ativo com esse cargo e um usuário bloqueado sem cargo. Idempotente. Senha de todos: `123123123`.
+ * Dados mínimos para desenvolvimento: o catálogo de permissões, a Empresa Padrão com o cargo `Administrador`, um
+ * admin ativo com esse cargo e um usuário bloqueado sem cargo. Idempotente. Senha de todos: `123123123`. Com
+ * `SINGLE_TENANT` ligada, o register põe os cadastros novos nesta empresa (sem cargo: o admin concede o acesso).
  */
 async function main() {
   const { created, updated, removed } = await syncPermissionCatalogService();
@@ -16,9 +18,9 @@ async function main() {
   const password = hashSync("123123123", 12);
 
   const company = await prisma.company.upsert({
-    where: { id: "00000000-0000-7000-8000-000000000001" },
+    where: { id: DEFAULT_COMPANY.id },
     update: {},
-    create: { id: "00000000-0000-7000-8000-000000000001", name: "Empresa Padrão" },
+    create: { id: DEFAULT_COMPANY.id, name: DEFAULT_COMPANY.name },
   });
 
   const adminRole =

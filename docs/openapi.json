@@ -457,7 +457,7 @@
         "tags": [
           "Session"
         ],
-        "description": "Cria a empresa, o cargo `Administrador` dela (catálogo inteiro de permissões) e o usuário vinculado a esse cargo, e abre a sessão como o login: cookie na web, token no corpo (sem cookie) com `X-Client-Type: mobile`.",
+        "description": "Cria o usuário e abre a sessão como o login: cookie na web, token no corpo (sem cookie) com `X-Client-Type: mobile`. Com `SINGLE_TENANT` ligada (padrão), o usuário entra na Empresa Padrão do seed sem cargo (`permissions: []`; o administrador concede o acesso), e a falta dela (seed não rodado ou empresa excluída) responde 503 sem criar nada. Com `SINGLE_TENANT=false`, cria a empresa, o cargo `Administrador` dela (catálogo inteiro de permissões) e o usuário vinculado a esse cargo.",
         "requestBody": {
           "required": true,
           "content": {
@@ -678,6 +678,49 @@
             }
           },
           "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Mensagem pronta para o usuário final, em pt-BR."
+                    },
+                    "details": {
+                      "description": "Dado extra do erro, quando houver."
+                    },
+                    "issues": {
+                      "description": "Campos inválidos (erro de validação).",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {

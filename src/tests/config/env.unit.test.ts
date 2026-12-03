@@ -46,6 +46,28 @@ describe("loadEnv", () => {
     });
   });
 
+  describe("SINGLE_TENANT", () => {
+    it("ligada por padrão fora de teste (ausente ou vazia)", () => {
+      expect(loadEnv(BASE_ENV).singleTenant).toBe(true);
+      expect(loadEnv({ ...BASE_ENV, SINGLE_TENANT: "" }).singleTenant).toBe(true);
+      expect(loadEnv({ ...BASE_ENV, NODE_ENV: "production" }).singleTenant).toBe(true);
+    });
+
+    it("desligada com `false`", () => {
+      expect(loadEnv({ ...BASE_ENV, SINGLE_TENANT: "false" }).singleTenant).toBe(false);
+      expect(loadEnv({ ...BASE_ENV, NODE_ENV: "production", SINGLE_TENANT: "false" }).singleTenant).toBe(false);
+    });
+
+    it("desligada por padrão em teste, e ligada em teste com `true`", () => {
+      expect(loadEnv({ ...BASE_ENV, NODE_ENV: "test" }).singleTenant).toBe(false);
+      expect(loadEnv({ ...BASE_ENV, NODE_ENV: "test", SINGLE_TENANT: "true" }).singleTenant).toBe(true);
+    });
+
+    it("recusa valor que não seja true ou false", () => {
+      expect(() => loadEnv({ ...BASE_ENV, SINGLE_TENANT: "1" })).toThrow("SINGLE_TENANT");
+    });
+  });
+
   describe("POSTHOG_API_KEY e POSTHOG_HOST", () => {
     const POSTHOG_ENV = { POSTHOG_API_KEY: "phc_test_key", POSTHOG_HOST: "https://eu.i.posthog.com" };
 

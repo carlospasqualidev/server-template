@@ -51,6 +51,7 @@ const envSchema = z
     AWS_S3_BUCKET: optionalString,
     AWS_BUCKET_REGION: optionalString,
     AUDIT_RETENTION_ENABLED: optionalBoolean,
+    SINGLE_TENANT: optionalBoolean,
     POSTHOG_API_KEY: optionalString,
     POSTHOG_HOST: optionalUrl,
   })
@@ -89,6 +90,12 @@ const envSchema = z
        * (a suíte roda a retenção pelo service, com o relógio que escolhe).
        */
       auditRetentionEnabled: !isTest && (values.AUDIT_RETENTION_ENABLED ?? true),
+      /**
+       * Modo de uma empresa só: o register põe o cadastro novo na Empresa Padrão do seed, sem cargo, em vez de criar
+       * empresa e `Administrador`. Ligado por padrão; em teste, desligado salvo `SINGLE_TENANT=true` (a suíte parte
+       * do banco vazio, sem a Empresa Padrão).
+       */
+      singleTenant: values.SINGLE_TENANT ?? !isTest,
     };
   });
 
