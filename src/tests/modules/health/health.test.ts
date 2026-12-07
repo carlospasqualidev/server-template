@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type App } from "@/app";
+import { prisma } from "@/lib/prisma";
 import { createTestApp } from "@/tests/helpers/app";
 
 describe("GET /health", () => {
@@ -8,6 +9,10 @@ describe("GET /health", () => {
 
   beforeAll(async () => {
     app = await createTestApp();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   afterAll(async () => {
@@ -26,6 +31,20 @@ describe("GET /health", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: "ok", database: "ok" });
+  });
+
+  it("readiness responde 503 genérico quando o banco falha", async () => {
+    const queryRaw = vi
+      .spyOn(prisma, "$queryRaw")
+      .mockRejectedValueOnce(
+        Object.assign(new Error("connect ECONNREFUSED postgresql://u:senha@db.interno:5432/app"), { code: "P1001" }),
+      );
+
+    const response = await app.inject({ method: "GET", url: "/health/ready" });
+
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toEqual({ message: "Banco de dados indisponível." });
   });
 
   it("rota inexistente responde 404 com mensagem", async () => {
