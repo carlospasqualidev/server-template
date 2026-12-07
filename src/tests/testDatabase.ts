@@ -3,6 +3,8 @@
  * Funções puras; quem conecta, cria e apaga é o `globalSetup`.
  */
 
+import { hostOf, isLocalDatabaseUrl, LOCAL_HOSTS } from "@/lib/database/databaseConnection";
+
 /** Prefixo dos bancos temporários. O reset do `setup.ts` e o DROP só rodam em banco com este prefixo. */
 export const TEMPORARY_DATABASE_PREFIX = "temporary-int-";
 
@@ -12,37 +14,7 @@ export const ORPHAN_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 /** Postgres padrão do `docker-compose.yml` e do `.env.example`, no banco de manutenção. */
 export const DEFAULT_TEST_SERVER_URL = "postgresql://postgres:postgres@localhost:5432/postgres";
 
-/**
- * Hosts aceitos: só a própria máquina. O nome do serviço do compose (`postgres`) fica de fora: a suíte roda no host,
- * não na rede do compose, e ali o nome pode resolver (por search domain) para um servidor remoto.
- */
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
-
-/** Parâmetros de query que o driver `pg` usa no lugar do host da URL. */
-const HOST_OVERRIDE_PARAMS = ["host", "hostaddr"];
-
 const TEMPORARY_DATABASE_PATTERN = /^temporary-int-([0-9]{14})-[0-9a-f]+$/;
-
-function hostOf(url: URL): string {
-  return url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
-}
-
-/** `true` só para URL válida cujo host (e eventual `?host=`/`?hostaddr=`) é local. */
-export function isLocalDatabaseUrl(databaseUrl: string): boolean {
-  let url: URL;
-
-  try {
-    url = new URL(databaseUrl);
-  } catch {
-    return false;
-  }
-
-  if (HOST_OVERRIDE_PARAMS.some((param) => url.searchParams.has(param))) {
-    return false;
-  }
-
-  return LOCAL_HOSTS.has(hostOf(url));
-}
 
 function describeHost(databaseUrl: string): string {
   try {

@@ -10,6 +10,97 @@ const BASE_ENV = {
 };
 
 describe("loadEnv", () => {
+  describe("DATABASE_URL", () => {
+    const PASSWORD = "Senha-Reconhecivel-123";
+    const RDS_HOST = "app-prod.abc123.us-east-1.rds.amazonaws.com";
+    const RDS_URL = `postgresql://admin:${PASSWORD}@${RDS_HOST}:5432/app`;
+    const UNPARSABLE_URL_MESSAGE =
+      "DATABASE_URL inválida: não foi possível interpretar a URL de conexão. Use postgresql://usuário:senha@host:porta/banco, com os caracteres especiais da senha codificados (ex.: %23 para #).";
+
+    /** Mensagem do erro de `loadEnv` (vazia se não lançar). */
+    function loadEnvErrorFor(databaseUrl: string): string {
+      try {
+        loadEnv({ ...BASE_ENV, DATABASE_URL: databaseUrl });
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      }
+
+      return "";
+    }
+
+    it("banco remoto com `sslmode` derruba a subida, sem ecoar senha nem host", () => {
+      const message = loadEnvErrorFor(`${RDS_URL}?sslmode=no-verify`);
+
+      expect(message).toContain(
+        "DATABASE_URL de banco remoto não pode ter parâmetros de SSL (sslmode): a API conecta sempre com TLS validado pela CA da AWS. Remova-os da URL.",
+      );
+      expect(message).not.toContain(PASSWORD);
+      expect(message).not.toContain("rds.amazonaws.com");
+    });
+
+    it("lista todos os parâmetros de SSL encontrados", () => {
+      expect(() =>
+        loadEnv({ ...BASE_ENV, DATABASE_URL: `${RDS_URL}?sslrootcert=/ca.pem&sslmode=verify-full` }),
+      ).toThrow("não pode ter parâmetros de SSL (sslmode, sslrootcert)");
+    });
+
+    it("acha o parâmetro de SSL com o nome codificado na URL", () => {
+      expect(() => loadEnv({ ...BASE_ENV, DATABASE_URL: `${RDS_URL}?ssl%6dode=no-verify` })).toThrow(
+        "não pode ter parâmetros de SSL (sslmode)",
+      );
+    });
+
+    // O `URL` recusa estes formatos, mas o `pg-connection-string` tenta de novo (troca o host vazio por um falso,
+    // codifica espaço e `%` solto) e lê `?host=` e `sslmode=no-verify`: o driver conectaria sem validar o certificado.
+    it.each([
+      ["host vazio com ?host=", `postgresql://admin:${PASSWORD}@/app?host=${RDS_HOST}&sslmode=no-verify`],
+      ["espaço depois do host", `postgresql://admin:${PASSWORD}@${RDS_HOST} :5432/app?sslmode=no-verify`],
+      [
+        "espaço e `%` malformado no host",
+        `postgresql://admin:${PASSWORD}@app prod%zz.${RDS_HOST}/app?sslmode=no-verify`,
+      ],
+    ])("URL que o `URL` não interpreta derruba a subida, sem ecoar senha nem host: %s", (_label, databaseUrl) => {
+      const message = loadEnvErrorFor(databaseUrl);
+
+      expect(message).toContain(UNPARSABLE_URL_MESSAGE);
+      expect(message).not.toContain(PASSWORD);
+      expect(message).not.toContain("rds.amazonaws.com");
+    });
+
+    // Espaço no caminho e `%` malformado sozinhos não impedem o `URL` de interpretar: a recusa de SSL vale.
+    it.each([
+      ["espaço no caminho", `postgresql://admin:${PASSWORD}@${RDS_HOST}:5432/my app?sslmode=no-verify`],
+      ["`%` malformado na senha", `postgresql://admin:${PASSWORD}%zz@${RDS_HOST}:5432/app?sslmode=no-verify`],
+    ])("URL estranha mas interpretável com `sslmode` cai na recusa de SSL: %s", (_label, databaseUrl) => {
+      expect(loadEnvErrorFor(databaseUrl)).toContain("não pode ter parâmetros de SSL (sslmode)");
+    });
+
+    it("URL sem host derruba a subida (o driver cairia no PGHOST da máquina)", () => {
+      expect(loadEnvErrorFor("postgresql:///app")).toContain(
+        "DATABASE_URL inválida: a URL de conexão precisa ter o host (ex.: localhost ou o endpoint do RDS).",
+      );
+    });
+
+    it("vazia: só o erro de obrigatória", () => {
+      const message = loadEnvErrorFor("");
+
+      expect(message).toContain("DATABASE_URL é obrigatória.");
+      expect(message).not.toContain("DATABASE_URL inválida");
+    });
+
+    it("banco remoto sem parâmetros de SSL passa", () => {
+      expect(loadEnv({ ...BASE_ENV, DATABASE_URL: `${RDS_URL}?schema=public` }).DATABASE_URL).toBe(
+        `${RDS_URL}?schema=public`,
+      );
+    });
+
+    it("banco local com `sslmode=disable` passa", () => {
+      const databaseUrl = "postgresql://postgres:postgres@localhost:5432/app?sslmode=disable";
+
+      expect(loadEnv({ ...BASE_ENV, DATABASE_URL: databaseUrl }).DATABASE_URL).toBe(databaseUrl);
+    });
+  });
+
   describe("CORS_ORIGINS", () => {
     it("separa a lista por vírgula, sem espaços nem itens vazios", () => {
       const env = loadEnv({ ...BASE_ENV, CORS_ORIGINS: " http://a.example.com , https://b.example.com ," });

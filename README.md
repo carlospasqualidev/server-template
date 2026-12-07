@@ -68,22 +68,22 @@ Se a porta 5432 já estiver ocupada na sua máquina: `POSTGRES_PORT=5433 pnpm ru
 
 Validadas com Zod em `src/config/env.ts` na subida. Obrigatória ausente derruba a API com mensagem clara.
 
-| Variável                                                                           | Obrigatória | Padrão                                        |
-| ---------------------------------------------------------------------------------- | ----------- | --------------------------------------------- |
-| `DATABASE_URL`                                                                     | sim         |                                               |
-| `JWT_SECRET` (mín. 16 caracteres)                                                  | sim         |                                               |
-| `PORT`                                                                             | não         | `8080`                                        |
-| `NODE_ENV` (`development` / `test` / `production`)                                 | não         | `development`                                 |
-| `PROJECT_NAME`                                                                     | não         | `Server`                                      |
-| `PROJECT_ENVIRONMENT` (`app_environment` dos eventos e erros no PostHog)           | não         | valor de `NODE_ENV`                           |
-| `LOG_LEVEL`                                                                        | não         | `debug` em dev, `info` em produção            |
-| `SESSION_TTL_HOURS`                                                                | não         | `12`                                          |
-| `CORS_ORIGINS` (lista separada por vírgula; `*` é recusado)                        | não         | `http://localhost:5173,http://localhost:4173` |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET`, `AWS_BUCKET_REGION` | não         | sem as quatro, upload responde 503            |
-| `AUDIT_RETENTION_ENABLED` (`true` / `false`: retenção diária da auditoria)         | não         | `true` (sempre desligada em teste)            |
-| `SINGLE_TENANT` (`true` / `false`: register entra na Empresa Padrão)               | não         | `true` (desligada em teste)                   |
-| `POSTHOG_API_KEY` (chave de projeto do PostHog, `phc_...`)                         | não         | sem chave, o analytics fica desligado         |
-| `POSTHOG_HOST` (URL da região, ex.: `https://eu.i.posthog.com`)                    | não         | sem host, o analytics fica desligado          |
+| Variável                                                                                   | Obrigatória | Padrão                                        |
+| ------------------------------------------------------------------------------------------ | ----------- | --------------------------------------------- |
+| `DATABASE_URL` (remoto: sem parâmetros de SSL; a API valida o certificado com a CA da AWS) | sim         |                                               |
+| `JWT_SECRET` (mín. 16 caracteres)                                                          | sim         |                                               |
+| `PORT`                                                                                     | não         | `8080`                                        |
+| `NODE_ENV` (`development` / `test` / `production`)                                         | não         | `development`                                 |
+| `PROJECT_NAME`                                                                             | não         | `Server`                                      |
+| `PROJECT_ENVIRONMENT` (`app_environment` dos eventos e erros no PostHog)                   | não         | valor de `NODE_ENV`                           |
+| `LOG_LEVEL`                                                                                | não         | `debug` em dev, `info` em produção            |
+| `SESSION_TTL_HOURS`                                                                        | não         | `12`                                          |
+| `CORS_ORIGINS` (lista separada por vírgula; `*` é recusado)                                | não         | `http://localhost:5173,http://localhost:4173` |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET`, `AWS_BUCKET_REGION`         | não         | sem as quatro, upload responde 503            |
+| `AUDIT_RETENTION_ENABLED` (`true` / `false`: retenção diária da auditoria)                 | não         | `true` (sempre desligada em teste)            |
+| `SINGLE_TENANT` (`true` / `false`: register entra na Empresa Padrão)                       | não         | `true` (desligada em teste)                   |
+| `POSTHOG_API_KEY` (chave de projeto do PostHog, `phc_...`)                                 | não         | sem chave, o analytics fica desligado         |
+| `POSTHOG_HOST` (URL da região, ex.: `https://eu.i.posthog.com`)                            | não         | sem host, o analytics fica desligado          |
 
 Em produção o cookie de sessão é enviado com `Secure`; use HTTPS.
 
@@ -284,6 +284,12 @@ O `pnpm-workspace.yaml` define `minimumReleaseAge: 10080`: o pnpm não instala v
     docker run --rm -e DATABASE_URL="postgresql://..." server-template-migrate
     ```
   - ou o runner do CI, no checkout do repositório: `pnpm install --frozen-lockfile` e `pnpm exec prisma migrate deploy`, com `DATABASE_URL` no ambiente.
+- **TLS do banco.** Banco local (`localhost`, `127.0.0.1`, `::1`) conecta sem TLS; qualquer outro host conecta sempre com TLS validado pela CA da AWS (RDS) embutida em `src/lib/database/rdsCaBundle.ts` (`pnpm run db:ca:update` a atualiza). A `DATABASE_URL` remota não pode ter parâmetros de SSL (`ssl`, `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `sslpassword`, `sslnegotiation`, `uselibpqcompat`): na URL eles ganhariam da validação do código, e a subida é recusada com erro. Casos que **não conectam**, todos falhando na subida com erro claro, nunca em silêncio:
+  - **Banco remoto fora do RDS** (Heroku Postgres, Neon, proxy): a CA da AWS não o valida; troque o pacote de CA.
+  - **Postgres local alcançado por um nome que não é local** (`host.docker.internal`, o serviço `postgres` do compose, socket unix): a API exige TLS. Use `localhost`.
+  - **Túnel SSH para o RDS por `localhost`:** a API não liga TLS e o RDS recusa (`rds.force_ssl=1`). Conecte direto no endpoint do RDS.
+  - **URL que não se interpreta ou sem host** (espaço no host, host vazio com `?host=`, `postgresql:///banco`): a subida recusa, porque o driver tentaria de novo por conta própria e leria os parâmetros sem a checagem acima. Caractere especial na senha vai codificado (`%23` para `#`, `%40` para `@`).
+- **Limitação conhecida das migrations:** o CLI do Prisma (`migrate deploy`, `migrate status`) conecta com TLS, mas não valida o certificado (ignora `verify-full` e `sslrootcert`). A API, o `db:seed` e o `audit:retention` validam, porque usam o client de `src/lib/prisma.ts`.
 - A Empresa Padrão do register single-tenant (`SINGLE_TENANT`, ligada por padrão) vem dessas migrations (`add_default_company`); não há passo de seed em produção. Depois do primeiro deploy, **antes de publicar o endereço**, cadastre a conta de quem vai administrar (`POST /api/client/session/register` ou a tela de cadastro): o primeiro cadastro numa empresa sem administrador ativo vira o `Administrador`; os seguintes entram sem cargo. **Não rode `pnpm run db:seed` em produção**: o seed é de desenvolvimento e cria `admin@admin.com` com senha conhecida.
 - A subida depende das migrations: antes do `listen` o servidor sincroniza o catálogo de permissões (na própria imagem de runtime, sem passo à parte) e, se falhar, encerra com erro. O usuário do banco precisa poder criar a extensão `pg_trgm` (ver **Trilha de auditoria**).
 - O runtime instala com `--omit=dev --omit=optional` (o motivo está no `Dockerfile`). Dependência nova que traga o binário nativo como opcional (o `sharp`, por exemplo) fica sem ele nessa imagem: suba o container e confira antes do deploy.

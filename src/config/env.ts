@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { findTlsUrlParams, isLocalDatabaseUrl } from "@/lib/database/databaseConnection";
+
 /** Trata string vazia (`VAR=`) como ausente. */
 const optionalString = z.preprocess((value) => (value === "" ? undefined : value), z.string().min(1).optional());
 
@@ -36,7 +38,44 @@ const envSchema = z
     PROJECT_NAME: z.string().min(1).default("Server"),
     PROJECT_ENVIRONMENT: optionalString,
     LOG_LEVEL: optionalLogLevel,
-    DATABASE_URL: z.string().min(1, "DATABASE_URL é obrigatória."),
+    // Banco remoto conecta sempre com TLS validado (`buildDatabaseSsl`); um parâmetro de SSL na URL ganharia da opção
+    // `ssl` do código no driver `pg`. As mensagens nunca ecoam a URL: ela tem a senha do banco.
+    DATABASE_URL: z
+      .string()
+      // `abort`: vazia, só o erro de obrigatória (sem o de URL inválida em seguida).
+      .min(1, { message: "DATABASE_URL é obrigatória.", abort: true })
+      .superRefine((value, context) => {
+        // URL que o `URL` não analisa, ou sem host, escaparia da recusa abaixo: o `pg-connection-string` tenta de novo
+        // (codifica espaço e `%` solto, troca o host vazio por um falso) e lê `?host=` e `sslmode` assim mesmo.
+        const url = URL.parse(value);
+
+        if (!url) {
+          context.addIssue({
+            code: "custom",
+            message:
+              "DATABASE_URL inválida: não foi possível interpretar a URL de conexão. Use postgresql://usuário:senha@host:porta/banco, com os caracteres especiais da senha codificados (ex.: %23 para #).",
+          });
+          return;
+        }
+
+        if (url.hostname === "") {
+          context.addIssue({
+            code: "custom",
+            message:
+              "DATABASE_URL inválida: a URL de conexão precisa ter o host (ex.: localhost ou o endpoint do RDS).",
+          });
+          return;
+        }
+
+        const tlsParams = isLocalDatabaseUrl(value) ? [] : findTlsUrlParams(value);
+
+        if (tlsParams.length > 0) {
+          context.addIssue({
+            code: "custom",
+            message: `DATABASE_URL de banco remoto não pode ter parâmetros de SSL (${tlsParams.join(", ")}): a API conecta sempre com TLS validado pela CA da AWS. Remova-os da URL.`,
+          });
+        }
+      }),
     JWT_SECRET: z.string().min(16, "JWT_SECRET precisa ter pelo menos 16 caracteres."),
     SESSION_TTL_HOURS: z.coerce.number().int().positive().default(12),
     // A sessão vai em cookie (`credentials: true`): com `*` o navegador recusa a resposta, e o espelho do CORS na
