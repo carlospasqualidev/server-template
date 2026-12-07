@@ -268,7 +268,7 @@ pnpm test
 
 O servidor vem do `DATABASE_URL` do `.env` (mesmo servidor e credenciais), então basta o `.env` estar certo para `pnpm test` e o hook de `pre-push` funcionarem. Para outro servidor, `TEST_DATABASE_URL=postgresql://... pnpm test` (é o que o CI faz); o nome do banco da URL é ignorado.
 
-Só Postgres local: host fora de `localhost`, `127.0.0.1` e `::1` faz a suíte recusar rodar, sem flag de escape. Um `.env` apontando para um banco remoto é ignorado com aviso, e a suíte usa `localhost:5432`. Cada execução tem seu banco, então duas `pnpm test` simultâneas (outro worktree, o e2e do frontend) não colidem; bancos `temporary-int-*` com mais de 6 h, de execuções interrompidas, são apagados na próxima.
+Só Postgres local: host fora de `localhost`, `127.0.0.1` e `::1` faz a suíte recusar rodar, sem flag de escape. A regra (`isLocalDatabaseUrl`, em `src/lib/database/databaseConnection.ts`) é a mesma que decide o TLS da API: ver **TLS do banco** em "Docker e produção". Um `.env` apontando para um banco remoto é ignorado com aviso, e a suíte usa `localhost:5432`. Cada execução tem seu banco, então duas `pnpm test` simultâneas (outro worktree, o e2e do frontend) não colidem; bancos `temporary-int-*` com mais de 6 h, de execuções interrompidas, são apagados na próxima.
 
 ## Atualizar dependências
 
@@ -285,7 +285,7 @@ O `pnpm-workspace.yaml` define `minimumReleaseAge: 10080`: o pnpm não instala v
     ```
   - ou o runner do CI, no checkout do repositório: `pnpm install --frozen-lockfile` e `pnpm exec prisma migrate deploy`, com `DATABASE_URL` no ambiente.
 - **TLS do banco.** Banco local (`localhost`, `127.0.0.1`, `::1`) conecta sem TLS; qualquer outro host conecta sempre com TLS validado pela CA da AWS (RDS) embutida em `src/lib/database/rdsCaBundle.ts` (`pnpm run db:ca:update` a atualiza). A `DATABASE_URL` remota não pode ter parâmetros de SSL (`ssl`, `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `sslpassword`, `sslnegotiation`, `uselibpqcompat`): na URL eles ganhariam da validação do código, e a subida é recusada com erro. Casos que **não conectam**, todos falhando na subida com erro claro, nunca em silêncio:
-  - **Banco remoto fora do RDS** (Heroku Postgres, Neon, proxy): a CA da AWS não o valida; troque o pacote de CA.
+  - **Banco remoto fora do RDS** (Heroku Postgres, Neon, proxy): a CA da AWS não o valida. Trocar o pacote de CA é decisão do dono do projeto, com aval (ver [`docs/guardrails.md`](docs/guardrails.md) e **Banco de dados** em [`docs/claude/seguranca-e-http.md`](docs/claude/seguranca-e-http.md#banco-de-dados)); a regra de TLS validado não muda.
   - **Postgres local alcançado por um nome que não é local** (`host.docker.internal`, o serviço `postgres` do compose, socket unix): a API exige TLS. Use `localhost`.
   - **Túnel SSH para o RDS por `localhost`:** a API não liga TLS e o RDS recusa (`rds.force_ssl=1`). Conecte direto no endpoint do RDS.
   - **URL que não se interpreta ou sem host** (espaço no host, host vazio com `?host=`, `postgresql:///banco`): a subida recusa, porque o driver tentaria de novo por conta própria e leria os parâmetros sem a checagem acima. Caractere especial na senha vai codificado (`%23` para `#`, `%40` para `@`).

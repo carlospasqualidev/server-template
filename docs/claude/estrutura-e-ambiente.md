@@ -18,7 +18,7 @@ src/
 │   └── requirePermission.ts # preHandler por rota: requirePermission(nome) / requireAnyPermission([nomes]) → 403
 ├── lib/                    # infraestrutura compartilhada; NÃO importa de modules/
 │   ├── prisma.ts           # client único + `notDeleted`
-│   ├── database/           # rdsCaBundle.ts: pacote global de CAs do RDS (RDS_CA_BUNDLE), gerado e versionado por `pnpm run db:ca:update`; não edite à mão
+│   ├── database/           # databaseConnection.ts: host local e TLS da conexão (`isLocalDatabaseUrl`, `buildDatabaseSsl`), usado pela API, pelo `env.ts` e pela trava da suíte; rdsCaBundle.ts: pacote global de CAs do RDS (RDS_CA_BUNDLE), gerado e versionado por `pnpm run db:ca:update` (este arquivo, e só ele, não se edita à mão)
 │   ├── errors/             # AppError e filhos, assertExists, errorHandler (o 500 vai ao PostHog por `captureServerException`)
 │   ├── http/               # pagination, query (search/boolean/csv/intervalo de datas), responses (erro, message, data), security (`sessionSecurity`: cookie ou Bearer no OpenAPI)
 │   ├── validation/         # primitivos Zod pt-BR (email, senha, cpf, cnpj, cep, telefone, URL de imagem, datas)
@@ -78,6 +78,6 @@ Módulos atuais: `health` (liveness/readiness), `session` (login, register, logo
 
 ## Ambiente
 
-- Postgres via `docker compose` (porta `POSTGRES_PORT`, padrão 5432). Se a 5432 já estiver em uso, `POSTGRES_PORT=5433 pnpm run db:up` e ajuste `DATABASE_URL` no `.env`; a suíte usa `TEST_DATABASE_URL`, se houver, senão o `DATABASE_URL` do `.env` (se for local), senão o Postgres padrão (`src/tests/testDatabase.ts`).
+- Postgres via `docker compose` (porta `POSTGRES_PORT`, padrão 5432). Se a 5432 já estiver em uso, `POSTGRES_PORT=5433 pnpm run db:up` e ajuste `DATABASE_URL` no `.env`; a suíte usa `TEST_DATABASE_URL`, se houver, senão o `DATABASE_URL` do `.env` (se for local), senão o Postgres padrão (`src/tests/testDatabase.ts`). A regra de host local (`isLocalDatabaseUrl`, em `@/lib/database/databaseConnection`) é a mesma que decide o TLS da API; ver **Banco de dados** em [`seguranca-e-http.md`](seguranca-e-http.md#banco-de-dados).
 - bcrypt é módulo nativo: em Docker use imagem `node:26-slim` (glibc), já configurado no `Dockerfile`.
 - A imagem de runtime instala com `pnpm install --prod --no-optional --ignore-scripts` (sem devDependencies, como o CLI do Prisma e o TypeScript, nem optionalDependencies); as migrations rodam pela imagem do estágio `migrate`. Dependência nova com binário nativo opcional (ex.: `sharp`) perde o binário nessa imagem: suba o container para conferir. O `posthog-node` é JavaScript puro (dependências `@posthog/core` e `@posthog/types`, sem `optionalDependencies`; os peers `@opentelemetry/api`, `@react-email/render` e `rxjs` são opcionais e não usados) e o `engines` dele aceita o Node 26. O `engines` do projeto é `>=26.13 <27`: 26.13 é a primeira LTS da linha 26 e cobre as dependências.

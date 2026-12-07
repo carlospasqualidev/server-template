@@ -208,6 +208,7 @@ Módulo `src/modules/audit/` (rotas `/api/client/audit-logs`, só leitura) e `sr
 - Declare em `src/config/env.ts` (schema Zod, com `default`/`optional`) e em `.env.example` (com comentário). Sem os dois, a variável não existe.
 - Leia sempre por `env.NOME` de `@/config/env`. Derivados úteis: `env.isProduction`, `env.isTest`, `env.corsOrigins`, `env.sessionTtlSeconds`, `env.storage` (null quando S3 não configurado), `env.posthog` (`POSTHOG_API_KEY` e `POSTHOG_HOST`, null quando falta um dos dois; o analytics só liga em produção, ver **Analytics (PostHog)** no README), `env.auditRetentionEnabled` (`AUDIT_RETENTION_ENABLED`, padrão ligada, sempre desligada em teste), `env.singleTenant` (`SINGLE_TENANT`, padrão ligada, desligada em teste salvo `true`; ver **Sessão e autenticação**).
 - Booleano por extenso (`true`/`false`), com `optionalBoolean` do `env.ts`: `z.coerce.boolean()` leria `"false"` como verdadeiro. Regra do ambiente se prova em `src/tests/config/env.unit.test.ts`, chamando `loadEnv(source)` com um ambiente próprio.
+- `DATABASE_URL` remota vai **sem** parâmetros de SSL (`sslmode`, `sslrootcert`…): o `env.ts` recusa a subida, porque o driver os aplicaria por cima da validação do certificado. Regra provada em `src/tests/config/env.unit.test.ts`; detalhe em [`docs/claude/seguranca-e-http.md`](claude/seguranca-e-http.md#banco-de-dados).
 - Variável obrigatória ausente derruba a API na subida com mensagem clara — é intencional.
 
 ## Upload
