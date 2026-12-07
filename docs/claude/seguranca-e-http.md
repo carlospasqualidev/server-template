@@ -1,6 +1,6 @@
-# Segurança e HTTP: erro do roteador, Helmet e CORS, PII, trilha de auditoria e conexão com o banco
+# Segurança e HTTP: erro do roteador, Helmet e CORS, PII, trilha de auditoria, conexão com o banco e sessão
 
-Parte do [`CLAUDE.md`](../../CLAUDE.md), movida de lá sem reescrita (exceto **Banco de dados**, escrita aqui): o texto é o mesmo e a versão curta de cada regra continua no núcleo. Leia antes de mexer em CORS, Helmet, `app.ts`, logger, reporte de erro, query string com texto livre, trilha de auditoria, erro do roteador, conexão com o banco (TLS, `DATABASE_URL` remota, CA do RDS), e sempre que a tarefa loga um campo ou o manda a log, erro ou reporte.
+Parte do [`CLAUDE.md`](../../CLAUDE.md), movida de lá sem reescrita (exceto **Banco de dados** e **Sessão**, escritas aqui): o texto é o mesmo e a versão curta de cada regra continua no núcleo. Leia antes de mexer em CORS, Helmet, `app.ts`, logger, reporte de erro, query string com texto livre, trilha de auditoria, erro do roteador, conexão com o banco (TLS, `DATABASE_URL` remota, CA do RDS), sessão (JWT, algoritmo), e sempre que a tarefa loga um campo ou o manda a log, erro ou reporte.
 
 ## Error handling
 
@@ -44,3 +44,7 @@ Regras práticas:
 ### Troca de CA do RDS
 
 Antes de mudar a autoridade certificadora de uma instância RDS (`modify-db-instance --ca-certificate-identifier`), rode `pnpm run db:ca:update`, faça o deploy e só então troque a CA. Com a ordem invertida, a API para de conectar e o readiness registra a falha de conexão no `warn` descrito acima. O script precisa de rede, grava o módulo de forma atômica e, em qualquer falha, o deixa como estava.
+
+## Sessão
+
+Sessão em HS256, de propósito e fixada no código (`algorithm` no sign, `algorithms` no verify, pela constante `SESSION_JWT_ALGORITHM` em `src/lib/auth/session.ts`). O JWT é assinado e verificado pelo próprio servidor com `JWT_SECRET` (HMAC). Não troque por RS256/ES256: chave assimétrica só faz sentido quando um terceiro precisa verificar o token, e é a parte que a criptografia pós-quântica obriga a migrar. Token de outro algoritmo (HS384, HS512, `alg: none`) cai no mesmo 401 `Sessão inválida ou expirada.` de token expirado ou lixo. A recusa se prova em `src/tests/lib/auth/session.unit.test.ts` (o `verifySessionToken`) e em `src/tests/modules/session/requireSession.test.ts` (cookie da web e `Authorization: Bearer` do app).

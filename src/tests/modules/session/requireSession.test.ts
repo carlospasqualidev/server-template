@@ -8,7 +8,12 @@ import { PERMISSION_NAMES } from "@/modules/permissions/permission.catalog";
 import { createTestApp } from "@/tests/helpers/app";
 import { withFrozenDate } from "@/tests/helpers/clock";
 import { createCompany, createRole, createUser } from "@/tests/helpers/factories";
-import { bearerHeadersFor, sessionCookiesFor } from "@/tests/helpers/session";
+import {
+  bearerHeadersFor,
+  sessionCookiesFor,
+  sessionTokenSignedWith,
+  unsignedSessionToken,
+} from "@/tests/helpers/session";
 
 const ME_URL = "/api/client/users/me";
 const USERS_URL = "/api/client/users";
@@ -36,6 +41,17 @@ describe("rotas protegidas (hook requireSession)", () => {
 
     expect(response.statusCode).toBe(401);
     expect(response.json()).toEqual({ message: "Sessão inválida ou expirada." });
+  });
+
+  it("token HS512 ou alg none no cookie responde 401: a sessão só aceita HS256", async () => {
+    const user = await createUser();
+
+    for (const token of [sessionTokenSignedWith(user.id, "HS512"), unsignedSessionToken(user.id)]) {
+      const response = await app.inject({ method: "GET", url: ME_URL, cookies: { token } });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json()).toEqual({ message: "Sessão inválida ou expirada." });
+    }
   });
 
   it("usuário bloqueado depois do login responde 403", async () => {
@@ -204,6 +220,25 @@ describe("rotas protegidas com Authorization: Bearer (app nativo)", () => {
 
     expect(response.statusCode).toBe(401);
     expect(response.json()).toEqual({ message: "Sessão inválida ou expirada." });
+  });
+
+  it("token HS512 ou alg none no Bearer responde 401: a sessão só aceita HS256", async () => {
+    const user = await createUser();
+
+    for (const token of [sessionTokenSignedWith(user.id, "HS512"), unsignedSessionToken(user.id)]) {
+      const response = await app.inject({
+        method: "GET",
+        url: ME_URL,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json()).toEqual({ message: "Sessão inválida ou expirada." });
+    }
+
+    const valid = await app.inject({ method: "GET", url: ME_URL, headers: bearerHeadersFor(user.id) });
+
+    expect(valid.statusCode).toBe(200);
   });
 
   it("Bearer sem credencial responde 401 sem cair no cookie", async () => {

@@ -18,14 +18,25 @@ export const sessionCookieOptions: CookieSerializeOptions = {
 /** Esquema `Bearer` do cabeçalho `Authorization` (RFC 6750). O nome do esquema não diferencia maiúsculas (RFC 9110). */
 const BEARER_SCHEME = /^Bearer(?:\s+|$)/i;
 
+/**
+ * Algoritmo da sessão, fixado no código (sign e verify) em vez do padrão da lib: o servidor assina e verifica com o
+ * próprio `JWT_SECRET` (HMAC), e o verify só aceita este. Não troque por RS256/ES256: chave assimétrica só faz sentido
+ * quando um terceiro precisa verificar o token.
+ */
+export const SESSION_JWT_ALGORITHM = "HS256";
+
 /** JWT curto: só o `sub` (id do usuário). Os dados do usuário são relidos do banco a cada requisição. */
 export function signSessionToken(userId: string): string {
-  return jwt.sign({}, env.JWT_SECRET, { subject: userId, expiresIn: env.sessionTtlSeconds });
+  return jwt.sign({}, env.JWT_SECRET, {
+    algorithm: SESSION_JWT_ALGORITHM,
+    subject: userId,
+    expiresIn: env.sessionTtlSeconds,
+  });
 }
 
 export function verifySessionToken(token: string): { userId: string } {
   try {
-    const payload = jwt.verify(token, env.JWT_SECRET);
+    const payload = jwt.verify(token, env.JWT_SECRET, { algorithms: [SESSION_JWT_ALGORITHM] });
 
     if (typeof payload === "string" || !payload.sub) {
       throw new Error("Token sem subject.");
