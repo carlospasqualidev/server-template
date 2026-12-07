@@ -1,8 +1,9 @@
 # Build: compila o TypeScript e gera o client do Prisma.
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 ENV HUSKY=0 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+# O Node 26 não traz mais o corepack: instala antes de habilitar (versão exata, publicada há mais de 7 dias).
+RUN npm install -g corepack@0.36.0 && corepack enable
 # Só o que o `pnpm install` precisa: manifesto, lock, a lista de builds aprovados
 # (`pnpm-workspace.yaml`) e o que o `prisma generate` do `postinstall` lê (`prisma.config.ts` e o
 # schema). O tsconfig fica de fora de propósito: a extensão dos imports e o formato de módulo do
@@ -27,10 +28,10 @@ FROM build AS migrate
 CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
 
 # Runtime: só dependências de produção e o `dist`.
-FROM node:22-slim AS runtime
+FROM node:26-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production HUSKY=0 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+RUN npm install -g corepack@0.36.0 && corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # `--no-optional` junto do `--prod`: o `@prisma/client` declara o CLI do Prisma e o TypeScript como
 # peers opcionais, e a única dependência opcional de produção hoje é o `pg-cloudflare`, que o `pg` só

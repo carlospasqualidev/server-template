@@ -8,7 +8,7 @@ Guia para o Claude trabalhar neste backend. Este arquivo traz as regras gerais e
 
 ## Stack
 
-Node 22+ (ESM) • Fastify 5 • TypeScript strict • Zod 4 + `fastify-type-provider-zod` (um schema gera validação, tipo, serialização e OpenAPI) • Prisma 7 (PostgreSQL via driver adapter `pg`) • JWT em cookie HTTP-only (web) ou `Authorization: Bearer` (app nativo) • `@fastify/request-context` (contexto por requisição, só para a trilha de auditoria e a identidade dos eventos de analytics) • `posthog-node` (eventos e exception do 500, só em produção) • Swagger UI • bcrypt • AWS S3 (upload em stream) • pino • Vitest (unit sem banco e integração com Postgres descartável) • ESLint + Prettier + Husky + lint-staged • Docker Compose (Postgres).
+Node 26 (ESM) • Fastify 5 • TypeScript strict • Zod 4 + `fastify-type-provider-zod` (um schema gera validação, tipo, serialização e OpenAPI) • Prisma 7 (PostgreSQL via driver adapter `pg`) • JWT em cookie HTTP-only (web) ou `Authorization: Bearer` (app nativo) • `@fastify/request-context` (contexto por requisição, só para a trilha de auditoria e a identidade dos eventos de analytics) • `posthog-node` (eventos e exception do 500, só em produção) • Swagger UI • bcrypt • AWS S3 (upload em stream) • pino • Vitest (unit sem banco e integração com Postgres descartável) • ESLint + Prettier + Husky + lint-staged • Docker Compose (Postgres).
 
 ## Comportamento esperado
 
@@ -188,7 +188,7 @@ Um módulo por recurso de negócio em `src/modules/<módulo>/` (`<módulo>.route
 ## Ambiente
 
 - Windows (PowerShell) no dia a dia. Em comandos shell use sintaxe PS (`$env:VAR`, sem `&&` em PS 5.1) — nos scripts do `package.json`, `&&` funciona porque o pnpm os roda no shell dele.
-- Node >= 22.22.1 (`.nvmrc` = 22; CI roda em Node 22). `pnpm` (versão em `packageManager`) com `pnpm-lock.yaml`; sem o comando `pnpm`, rode `corepack enable`.
+- Node 26 LTS (>= 26.13; `.nvmrc` = 26; CI roda em Node 26). `pnpm` (versão em `packageManager`) com `pnpm-lock.yaml`; sem o comando `pnpm`, rode `corepack enable`. O Node 26 não traz o corepack: instale-o antes com `npm i -g corepack`.
 - Postgres via `docker compose` (`pnpm run db:up`); porta ocupada, bcrypt nativo no Docker e a imagem de runtime sem dependências opcionais: detalhe em [`docs/claude/estrutura-e-ambiente.md`](docs/claude/estrutura-e-ambiente.md).
 - Dependência nova com binário nativo opcional (ex.: `sharp`) perde o binário na imagem de runtime: suba o container para conferir; detalhe em [`docs/claude/estrutura-e-ambiente.md`](docs/claude/estrutura-e-ambiente.md).
 

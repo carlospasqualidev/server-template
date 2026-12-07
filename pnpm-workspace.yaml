@@ -1,3 +1,9 @@
+# Supply chain: não instala versão publicada há menos de 7 dias.
+minimumReleaseAge: 10080
+# Temporário: versões da ADA-1 com menos de 7 dias. Remover a partir de 09/12/2026.
+minimumReleaseAgeExclude:
+  - posthog-node@6.3.0
+  - '@posthog/core@1.69.9'
 allowBuilds:
   '@prisma/engines': true
   bcrypt: true

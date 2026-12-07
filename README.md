@@ -6,7 +6,7 @@ As regras para quem desenvolve (humano ou agente) estão em [`CLAUDE.md`](CLAUDE
 
 ## Stack
 
-- Node 22+ (ESM), TypeScript strict
+- Node 26 (ESM), TypeScript strict
 - Fastify 5 com `fastify-type-provider-zod`: um schema Zod por endpoint gera validação, tipos, serialização e OpenAPI
 - Prisma 7 sobre PostgreSQL (driver adapter `pg`)
 - Sessão: JWT em cookie HTTP-only (`token`) para a web, ou em `Authorization: Bearer` para o app nativo, bcrypt para senha, rate limit no login e na troca da própria senha
@@ -17,8 +17,8 @@ As regras para quem desenvolve (humano ou agente) estão em [`CLAUDE.md`](CLAUDE
 
 ## Requisitos
 
-- Node >= 22.22.1 (`.nvmrc`)
-- pnpm (versão fixada em `packageManager`; se o comando `pnpm` não existir, rode `corepack enable`)
+- Node 26 LTS, >= 26.13 (`.nvmrc`)
+- pnpm (versão fixada em `packageManager`; se o comando `pnpm` não existir, rode `corepack enable`; o Node 26 não traz o corepack, então instale-o antes com `npm i -g corepack`)
 - Docker (para o Postgres do `docker-compose.yml`) ou um PostgreSQL acessível
 - Bucket S3 só se for usar upload; sem as variáveis `AWS_*` a rota responde 503
 
@@ -269,9 +269,13 @@ O servidor vem do `DATABASE_URL` do `.env` (mesmo servidor e credenciais), entã
 
 Só Postgres local: host fora de `localhost`, `127.0.0.1` e `::1` faz a suíte recusar rodar, sem flag de escape. Um `.env` apontando para um banco remoto é ignorado com aviso, e a suíte usa `localhost:5432`. Cada execução tem seu banco, então duas `pnpm test` simultâneas (outro worktree, o e2e do frontend) não colidem; bancos `temporary-int-*` com mais de 6 h, de execuções interrompidas, são apagados na próxima.
 
+## Atualizar dependências
+
+O `pnpm-workspace.yaml` define `minimumReleaseAge: 10080`: o pnpm não instala versão publicada há menos de 7 dias (trava de supply chain). Patch urgente de segurança libera só a versão exata em `minimumReleaseAgeExclude` (por exemplo `pacote@1.2.3`), no mesmo `pnpm-workspace.yaml`; remova a linha depois de 7 dias.
+
 ## Docker e produção
 
-- `Dockerfile` multi-stage: compila em `node:22-slim`; a imagem padrão (`docker build .`, estágio `runtime`) roda `dist/server.js` só com dependências de produção, sem o CLI do Prisma, o TypeScript nem outra ferramenta de build. Por isso ela não roda migration.
+- `Dockerfile` multi-stage: compila em `node:26-slim`; a imagem padrão (`docker build .`, estágio `runtime`) roda `dist/server.js` só com dependências de produção, sem o CLI do Prisma, o TypeScript nem outra ferramenta de build. Por isso ela não roda migration.
 - Migrations rodam no pipeline, antes de subir a nova versão, por uma de duas vias:
   - a imagem de migração do mesmo commit (estágio `migrate`: o de build, com o CLI do Prisma, o schema e as migrations), que roda `prisma migrate deploy` e sai:
     ```bash
