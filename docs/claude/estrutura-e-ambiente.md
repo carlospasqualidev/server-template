@@ -18,6 +18,7 @@ src/
 │   └── requirePermission.ts # preHandler por rota: requirePermission(nome) / requireAnyPermission([nomes]) → 403
 ├── lib/                    # infraestrutura compartilhada; NÃO importa de modules/
 │   ├── prisma.ts           # client único + `notDeleted`
+│   ├── database/           # rdsCaBundle.ts: pacote global de CAs do RDS (RDS_CA_BUNDLE), gerado e versionado por `pnpm run db:ca:update`; não edite à mão
 │   ├── errors/             # AppError e filhos, assertExists, errorHandler (o 500 vai ao PostHog por `captureServerException`)
 │   ├── http/               # pagination, query (search/boolean/csv/intervalo de datas), responses (erro, message, data), security (`sessionSecurity`: cookie ou Bearer no OpenAPI)
 │   ├── validation/         # primitivos Zod pt-BR (email, senha, cpf, cnpj, cep, telefone, URL de imagem, datas)
@@ -40,6 +41,7 @@ src/
 prisma/
 ├── schema.prisma · migrations/ · seed.ts
 scripts/exportOpenApi.ts    # pnpm run openapi:export → docs/openapi.json
+scripts/updateRdsCaBundle.ts # pnpm run db:ca:update → src/lib/database/rdsCaBundle.ts
 docs/openapi.json           # contrato gerado; commitado
 tsconfig.build.json         # build de produção (pnpm run build): só src/, sem src/tests
 ```
@@ -70,6 +72,7 @@ Módulos atuais: `health` (liveness/readiness), `session` (login, register, logo
 | `pnpm run db:reset`       | Apaga o banco do `.env` e reaplica as migrations (`prisma migrate reset`). **Destrutivo**: só com aval (`docs/guardrails.md`) |
 | `pnpm run db:studio`      | Prisma Studio                                                      |
 | `pnpm run openapi:export` | Grava `docs/openapi.json`                                          |
+| `pnpm run db:ca:update`   | Baixa o pacote global de CAs do RDS e regrava `src/lib/database/rdsCaBundle.ts` (rodar quando a AWS publicar CA nova) |
 | `pnpm run audit:retention` | Uma execução da retenção da trilha de auditoria (mesma trava do agendamento do servidor) |
 | `pnpm run clean`          | Remove `dist/`, `coverage/` e o client gerado                      |
 

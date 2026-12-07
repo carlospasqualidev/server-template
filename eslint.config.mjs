@@ -10,7 +10,7 @@ import tseslint from "typescript-eslint";
 const RELATIVE_IMPORT_MESSAGE = "Importe pelo alias `@/` (ex.: `@/lib/errors`), nunca por caminho relativo.";
 
 export default defineConfig(
-  globalIgnores(["dist/**", "coverage/**", "src/generated/**", "docs/**"]),
+  globalIgnores(["dist/**", "coverage/**", "src/generated/**", "src/lib/database/rdsCaBundle.ts", "docs/**"]),
   eslint.configs.recommended,
   tseslint.configs.strict,
   tseslint.configs.stylistic,

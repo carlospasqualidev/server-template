@@ -41,27 +41,28 @@ Se a porta 5432 já estiver ocupada na sua máquina: `POSTGRES_PORT=5433 pnpm ru
 
 ## Scripts
 
-| Script                              | O que faz                                           |
-| ----------------------------------- | --------------------------------------------------- |
-| `pnpm run dev`                      | API com `tsx` em watch (`.env` carregado pelo Node) |
-| `pnpm run build`                    | Compila para `dist/` (`tsc` + `tsc-alias`)          |
-| `pnpm start`                        | Roda `dist/server.js`                               |
-| `pnpm run lint`                     | ESLint                                              |
-| `pnpm run format`                   | Prettier (escrita)                                  |
-| `pnpm run format:check`             | Prettier (só confere)                               |
-| `pnpm run typecheck`                | `tsc --noEmit`                                      |
-| `pnpm test` / `pnpm run test:watch` | Vitest (precisa do Postgres no ar)                  |
-| `pnpm run test:related`             | Só os testes afetados pelas mudanças não commitadas |
-| `pnpm run check`                    | Lint + format:check + typecheck + test              |
-| `pnpm run db:up` / `db:down`        | Sobe / derruba o Postgres do compose                |
-| `pnpm run db:migrate -- --name x`   | Cria e aplica uma migration (dev)                   |
-| `pnpm run db:deploy`                | Aplica migrations pendentes (CI / produção)         |
-| `pnpm run db:seed`                  | Sincroniza as permissões e popula os dados de dev   |
-| `pnpm run db:generate`              | Gera o client do Prisma em `src/generated`          |
-| `pnpm run db:studio`                | Prisma Studio                                       |
-| `pnpm run openapi:export`           | Grava o contrato em `docs/openapi.json`             |
-| `pnpm run audit:retention`          | Roda uma vez a retenção da trilha de auditoria      |
-| `pnpm run clean`                    | Remove `dist/`, `coverage/` e o client gerado       |
+| Script                              | O que faz                                                                                                             |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run dev`                      | API com `tsx` em watch (`.env` carregado pelo Node)                                                                   |
+| `pnpm run build`                    | Compila para `dist/` (`tsc` + `tsc-alias`)                                                                            |
+| `pnpm start`                        | Roda `dist/server.js`                                                                                                 |
+| `pnpm run lint`                     | ESLint                                                                                                                |
+| `pnpm run format`                   | Prettier (escrita)                                                                                                    |
+| `pnpm run format:check`             | Prettier (só confere)                                                                                                 |
+| `pnpm run typecheck`                | `tsc --noEmit`                                                                                                        |
+| `pnpm test` / `pnpm run test:watch` | Vitest (precisa do Postgres no ar)                                                                                    |
+| `pnpm run test:related`             | Só os testes afetados pelas mudanças não commitadas                                                                   |
+| `pnpm run check`                    | Lint + format:check + typecheck + test                                                                                |
+| `pnpm run db:up` / `db:down`        | Sobe / derruba o Postgres do compose                                                                                  |
+| `pnpm run db:migrate -- --name x`   | Cria e aplica uma migration (dev)                                                                                     |
+| `pnpm run db:deploy`                | Aplica migrations pendentes (CI / produção)                                                                           |
+| `pnpm run db:seed`                  | Sincroniza as permissões e popula os dados de dev                                                                     |
+| `pnpm run db:generate`              | Gera o client do Prisma em `src/generated`                                                                            |
+| `pnpm run db:studio`                | Prisma Studio                                                                                                         |
+| `pnpm run openapi:export`           | Grava o contrato em `docs/openapi.json`                                                                               |
+| `pnpm run db:ca:update`             | Baixa o pacote global de CAs do RDS e regrava `src/lib/database/rdsCaBundle.ts` (rodar quando a AWS publicar CA nova) |
+| `pnpm run audit:retention`          | Roda uma vez a retenção da trilha de auditoria                                                                        |
+| `pnpm run clean`                    | Remove `dist/`, `coverage/` e o client gerado                                                                         |
 
 ## Variáveis de ambiente
 
@@ -238,7 +239,7 @@ src/
   routes.ts         /api → /client → módulos (grupo protegido por requireSession)
   config/           env (Zod), constants, cors, logger, swagger
   hooks/            requireSession, requirePermission
-  lib/              prisma, errors, http (paginação/respostas), validation, auth, audit (contexto, antes/depois, corte da retenção), jobs (agendamento diário), storage, format
+  lib/              prisma, database (CA dos bancos RDS), errors, http (paginação/respostas), validation, auth, audit (contexto, antes/depois, corte da retenção), jobs (agendamento diário), storage, format
   modules/
     health/         liveness e readiness
     session/        login, register, logout

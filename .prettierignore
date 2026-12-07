@@ -2,6 +2,7 @@ node_modules
 dist
 coverage
 src/generated
+src/lib/database/rdsCaBundle.ts
 pnpm-lock.yaml
 pnpm-workspace.yaml
 docs/openapi.json
