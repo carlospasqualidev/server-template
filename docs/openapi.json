@@ -159,15 +159,19 @@
                   "email": {
                     "format": "email",
                     "description": "E-mail cadastrado.",
+                    "examples": [
+                      "admin@admin.com"
+                    ],
                     "type": "string",
-                    "maxLength": 254,
-                    "example": "admin@admin.com"
+                    "maxLength": 254
                   },
                   "password": {
                     "type": "string",
                     "minLength": 1,
                     "description": "Senha.",
-                    "example": "123123123"
+                    "examples": [
+                      "123123123"
+                    ]
                   }
                 },
                 "required": [
@@ -238,9 +242,11 @@
                             "type": "string"
                           },
                           "description": "Permissões efetivas (união dos cargos do usuário), em ordem alfabética. O frontend decide menu e botões por `includes`; o backend é quem autoriza.",
-                          "example": [
-                            "backoffice.users.create",
-                            "backoffice.users.read"
+                          "examples": [
+                            [
+                              "backoffice.users.create",
+                              "backoffice.users.read"
+                            ]
                           ]
                         },
                         "idleTimeoutMinutes": {
@@ -248,7 +254,9 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Minutos sem atividade até o logout automático no cliente, já resolvidos: o do cadastro do usuário, senão o da empresa (`security.idleTimeoutMinutes`), senão 20. O servidor não impõe: a sessão vale até expirar.",
-                          "example": 20
+                          "examples": [
+                            20
+                          ]
                         }
                       },
                       "required": [
@@ -553,9 +561,11 @@
                             "type": "string"
                           },
                           "description": "Permissões efetivas (união dos cargos do usuário), em ordem alfabética. O frontend decide menu e botões por `includes`; o backend é quem autoriza.",
-                          "example": [
-                            "backoffice.users.create",
-                            "backoffice.users.read"
+                          "examples": [
+                            [
+                              "backoffice.users.create",
+                              "backoffice.users.read"
+                            ]
                           ]
                         },
                         "idleTimeoutMinutes": {
@@ -563,7 +573,9 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Minutos sem atividade até o logout automático no cliente, já resolvidos: o do cadastro do usuário, senão o da empresa (`security.idleTimeoutMinutes`), senão 20. O servidor não impõe: a sessão vale até expirar.",
-                          "example": 20
+                          "examples": [
+                            20
+                          ]
                         }
                       },
                       "required": [
@@ -1634,9 +1646,11 @@
                             "type": "string"
                           },
                           "description": "Permissões efetivas (união dos cargos do usuário), em ordem alfabética. O frontend decide menu e botões por `includes`; o backend é quem autoriza.",
-                          "example": [
-                            "backoffice.users.create",
-                            "backoffice.users.read"
+                          "examples": [
+                            [
+                              "backoffice.users.create",
+                              "backoffice.users.read"
+                            ]
                           ]
                         },
                         "idleTimeoutMinutes": {
@@ -1644,7 +1658,9 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Minutos sem atividade até o logout automático no cliente, já resolvidos: o do cadastro do usuário, senão o da empresa (`security.idleTimeoutMinutes`), senão 20. O servidor não impõe: a sessão vale até expirar.",
-                          "example": 20
+                          "examples": [
+                            20
+                          ]
                         }
                       },
                       "required": [
@@ -1869,9 +1885,11 @@
                             "type": "string"
                           },
                           "description": "Permissões efetivas (união dos cargos do usuário), em ordem alfabética. O frontend decide menu e botões por `includes`; o backend é quem autoriza.",
-                          "example": [
-                            "backoffice.users.create",
-                            "backoffice.users.read"
+                          "examples": [
+                            [
+                              "backoffice.users.create",
+                              "backoffice.users.read"
+                            ]
                           ]
                         },
                         "idleTimeoutMinutes": {
@@ -1879,7 +1897,9 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Minutos sem atividade até o logout automático no cliente, já resolvidos: o do cadastro do usuário, senão o da empresa (`security.idleTimeoutMinutes`), senão 20. O servidor não impõe: a sessão vale até expirar.",
-                          "example": 20
+                          "examples": [
+                            20
+                          ]
                         }
                       },
                       "required": [
@@ -6690,12 +6710,16 @@
                             "notifications.email"
                           ],
                           "description": "Chave da configuração (a de `GET /system-configs`).",
-                          "example": "security.idleTimeoutMinutes"
+                          "examples": [
+                            "security.idleTimeoutMinutes"
+                          ]
                         },
                         "value": {
                           "type": "string",
                           "description": "Novo valor, sempre como texto: `'true'`/`'false'` em boolean, número com ponto decimal, JSON serializado.",
-                          "example": "30"
+                          "examples": [
+                            "30"
+                          ]
                         }
                       },
                       "required": [
@@ -7115,7 +7139,9 @@
                           "entity": {
                             "type": "string",
                             "description": "Tipo do registro afetado, nome do model em PascalCase (`User`, `Role`, `SystemConfig`).",
-                            "example": "User"
+                            "examples": [
+                              "User"
+                            ]
                           },
                           "entityId": {
                             "description": "Id do registro afetado (a chave, no caso de configuração), ou null.",
@@ -7138,11 +7164,13 @@
                           },
                           "description": {
                             "description": "Resumo pt-BR no passado com o nome do registro afetado entre aspas (nome do usuário, do cargo, rótulo da configuração); nunca e-mail nem senha. Evento anonimizado pela retenção traz a frase genérica, sem nome (`Editou um usuário.`).",
+                            "examples": [
+                              "Bloqueou o usuário \"Maria Alves\"."
+                            ],
                             "type": [
                               "string",
                               "null"
-                            ],
-                            "example": "Bloqueou o usuário \"Maria Alves\"."
+                            ]
                           },
                           "changedFields": {
                             "type": "array",
@@ -7617,7 +7645,9 @@
                           "entity": {
                             "type": "string",
                             "description": "Tipo do registro afetado, nome do model em PascalCase (`User`, `Role`, `SystemConfig`).",
-                            "example": "User"
+                            "examples": [
+                              "User"
+                            ]
                           },
                           "entityId": {
                             "description": "Id do registro afetado (a chave, no caso de configuração), ou null.",
@@ -7640,11 +7670,13 @@
                           },
                           "description": {
                             "description": "Resumo pt-BR no passado com o nome do registro afetado entre aspas (nome do usuário, do cargo, rótulo da configuração); nunca e-mail nem senha. Evento anonimizado pela retenção traz a frase genérica, sem nome (`Editou um usuário.`).",
+                            "examples": [
+                              "Bloqueou o usuário \"Maria Alves\"."
+                            ],
                             "type": [
                               "string",
                               "null"
-                            ],
-                            "example": "Bloqueou o usuário \"Maria Alves\"."
+                            ]
                           },
                           "changedFields": {
                             "type": "array",
@@ -7679,22 +7711,30 @@
                                 "field": {
                                   "type": "string",
                                   "description": "Nome técnico do campo: chave estável para a tela, não para exibir.",
-                                  "example": "isActive"
+                                  "examples": [
+                                    "isActive"
+                                  ]
                                 },
                                 "label": {
                                   "type": "string",
                                   "description": "Rótulo pt-BR do campo, do catálogo do servidor; o nome técnico quando o campo não está nele.",
-                                  "example": "Ativo"
+                                  "examples": [
+                                    "Ativo"
+                                  ]
                                 },
                                 "from": {
                                   "type": "string",
                                   "description": "Valor anterior, pronto para exibir: `[Vazio]` (ausente, nulo ou vazio), `Sim`/`Não`, data `dd/mm/aaaa` ou `dd/mm/aaaa hh:mm` (UTC), número com vírgula decimal (o valor de configuração pelo tipo da chave); `[omitido]` para segredo alterado (a senha) ou valor anonimizado. Id de referência sai como está.",
-                                  "example": "Sim"
+                                  "examples": [
+                                    "Sim"
+                                  ]
                                 },
                                 "to": {
                                   "type": "string",
                                   "description": "Valor posterior, no mesmo formato de `from`.",
-                                  "example": "Não"
+                                  "examples": [
+                                    "Não"
+                                  ]
                                 }
                               },
                               "required": [
@@ -7927,7 +7967,9 @@
                         "entity": {
                           "type": "string",
                           "description": "Tipo do registro afetado, nome do model em PascalCase (`User`, `Role`, `SystemConfig`).",
-                          "example": "User"
+                          "examples": [
+                            "User"
+                          ]
                         },
                         "entityId": {
                           "description": "Id do registro afetado (a chave, no caso de configuração), ou null.",
@@ -7950,11 +7992,13 @@
                         },
                         "description": {
                           "description": "Resumo pt-BR no passado com o nome do registro afetado entre aspas (nome do usuário, do cargo, rótulo da configuração); nunca e-mail nem senha. Evento anonimizado pela retenção traz a frase genérica, sem nome (`Editou um usuário.`).",
+                          "examples": [
+                            "Bloqueou o usuário \"Maria Alves\"."
+                          ],
                           "type": [
                             "string",
                             "null"
-                          ],
-                          "example": "Bloqueou o usuário \"Maria Alves\"."
+                          ]
                         },
                         "changedFields": {
                           "type": "array",
@@ -8057,22 +8101,30 @@
                               "field": {
                                 "type": "string",
                                 "description": "Nome técnico do campo: chave estável para a tela, não para exibir.",
-                                "example": "isActive"
+                                "examples": [
+                                  "isActive"
+                                ]
                               },
                               "label": {
                                 "type": "string",
                                 "description": "Rótulo pt-BR do campo, do catálogo do servidor; o nome técnico quando o campo não está nele.",
-                                "example": "Ativo"
+                                "examples": [
+                                  "Ativo"
+                                ]
                               },
                               "from": {
                                 "type": "string",
                                 "description": "Valor anterior, pronto para exibir: `[Vazio]` (ausente, nulo ou vazio), `Sim`/`Não`, data `dd/mm/aaaa` ou `dd/mm/aaaa hh:mm` (UTC), número com vírgula decimal (o valor de configuração pelo tipo da chave); `[omitido]` para segredo alterado (a senha) ou valor anonimizado. Id de referência sai como está.",
-                                "example": "Sim"
+                                "examples": [
+                                  "Sim"
+                                ]
                               },
                               "to": {
                                 "type": "string",
                                 "description": "Valor posterior, no mesmo formato de `from`.",
-                                "example": "Não"
+                                "examples": [
+                                  "Não"
+                                ]
                               }
                             },
                             "required": [
